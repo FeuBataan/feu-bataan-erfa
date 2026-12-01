@@ -185,7 +185,7 @@ export function Layout() {
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <img src={`${import.meta.env.BASE_URL}school-logo-light.svg`} alt="UNC Bataan" />
+        <span className="wordmark light">UNC Bataan</span>
       </div>
 
       <nav className="sidebar-nav" aria-label="Main navigation">
@@ -220,6 +220,7 @@ export function Layout() {
           <div><span className="content-header-context">Electronic Request for Approval</span><b>{pageTitle}</b></div>
         </div>
         <div className="content-header-right">
+          <img src={`${import.meta.env.BASE_URL}centennial-logo.png`} alt="FEU 100 years, 1928 to 2028" className="centennial-logo header" />
           <span className="content-header-user" title={user.FULL_NAME}>{user.FULL_NAME}</span>
           {pending > 0
             ? <Link to="/approvals" className="avatar-wrap avatar-link" title={pendingLabel} aria-label={pendingLabel}><span className="avatar small" aria-hidden>{initials(user.FULL_NAME)}</span><CountBubble count={pending} className="avatar-count" /></Link>

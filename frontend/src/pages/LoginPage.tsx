@@ -29,7 +29,7 @@ export function LoginPage() {
   return <main className="login-page">
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-content">
-        <img src={`${import.meta.env.BASE_URL}school-logo.svg`} alt="UNC Bataan" className="login-logo" />
+        <div className="login-brand"><span className="wordmark">UNC Bataan</span><img src={`${import.meta.env.BASE_URL}centennial-logo.png`} alt="FEU 100 years, 1928 to 2028" className="centennial-logo" /></div>
         <div className="login-title">
           <span>INTERNAL CONTROLS INITIATIVE</span>
           <h1 id="login-title">Electronic Request<br />for Approval</h1>

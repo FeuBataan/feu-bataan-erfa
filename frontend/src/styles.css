@@ -660,11 +660,11 @@ tbody tr:last-child td { border-bottom: 0; }
    One place to rebrand: change the tokens in this :root block.
    ============================================================ */
 :root {
-  --brand: #0b5d3e;          /* primary green (buttons, titles, badges) */
-  --brand-2: #0f7350;        /* primary hover */
-  --brand-deep: #06402a;     /* sidebar, deepest shade */
-  --brand-ink: #04301f;
-  --gold: #f2b705;           /* accent bars, active markers */
+  --brand: #008348;          /* primary green (buttons, titles, badges) */
+  --brand-2: #00703d;        /* primary hover */
+  --brand-deep: #005a31;     /* sidebar, deepest shade */
+  --brand-ink: #003d21;
+  --gold: #fdbe14;           /* accent bars, active markers */
   --gold-soft: #fff7dc;      /* gold tint backgrounds */
   --gold-line: #f0d98a;
   --gold-text: #7a5a00;      /* gold-family text on white (AA contrast) */
@@ -674,7 +674,7 @@ tbody tr:last-child td { border-bottom: 0; }
   --navy: var(--brand);
   --navy-2: var(--brand-2);
   --navy-3: var(--brand-deep);
-  --blue: #0f7350;
+  --blue: #00703d;
   --orange: var(--gold);
   --orange-muted: var(--gold-text);
   --orange-soft: var(--gold-soft);
@@ -687,7 +687,7 @@ tbody tr:last-child td { border-bottom: 0; }
   --radius-md: 8px;
 }
 body, .full-loader { background: var(--bg); }
-::selection { background: rgba(242,183,5,.35); }
+::selection { background: rgba(253,190,20,.35); }
 
 /* Headings: serif display face for a formal, academic feel */
 h1, .login-title h1, .login-aside-content b, .panel-header h2, .form-card h2, .form-card h3 { font-family: var(--font-serif); letter-spacing: -.005em; }
@@ -724,25 +724,25 @@ tbody tr:hover { background: #fafaf6; }
 .button.primary:hover { background: var(--brand-2); }
 .button.secondary:hover { border-color: var(--gold-line); background: #fffdf5; }
 :focus-visible { outline-color: var(--gold); }
-.filters select:focus, .filters input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(242,183,5,.28); }
-.search-field:focus-within { box-shadow: 0 0 0 3px rgba(242,183,5,.28); }
+.filters select:focus, .filters input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(253,190,20,.28); }
+.search-field:focus-within { box-shadow: 0 0 0 3px rgba(253,190,20,.28); }
 
 /* Sidebar — deep green with gold markers */
 .sidebar { background: linear-gradient(180deg, var(--brand-deep) 0%, var(--brand-ink) 100%); color: #fff; border-right: 0; box-shadow: inset -1px 0 0 rgba(255,255,255,.05); }
-.sidebar-brand { min-height: 104px; padding: 1.1rem 1rem; justify-content: center; border-bottom: 1px solid rgba(242,183,5,.35); }
+.sidebar-brand { min-height: 104px; padding: 1.1rem 1rem; justify-content: center; border-bottom: 1px solid rgba(253,190,20,.35); }
 .sidebar-brand img { width: 100%; max-width: 236px; filter: none; }
-.sidebar-nav-label { color: rgba(242,183,5,.8); letter-spacing: .14em; }
+.sidebar-nav-label { color: rgba(253,190,20,.8); letter-spacing: .14em; }
 .sidebar-nav a { color: rgba(255,255,255,.78); font-weight: 550; border-radius: var(--radius); }
 .sidebar-nav a svg { opacity: 1; color: rgba(255,255,255,.6); }
 .sidebar-nav a:hover { background: rgba(255,255,255,.07); color: #fff; }
-.sidebar-nav a.active { background: rgba(242,183,5,.14); color: #fff; font-weight: 650; box-shadow: none; }
+.sidebar-nav a.active { background: rgba(253,190,20,.14); color: #fff; font-weight: 650; box-shadow: none; }
 .sidebar-nav a.active svg { color: var(--gold); }
 .sidebar-nav a.active::before { background: var(--gold); }
 .sidebar-footer { border-top: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.14); }
 .sidebar-user b { color: #fff; }
 .sidebar-user small { color: rgba(255,255,255,.66); opacity: 1; }
 .sidebar .button.ghost { color: rgba(255,255,255,.82); border-color: rgba(255,255,255,.2); background: transparent; }
-.sidebar .button.ghost:hover { background: rgba(242,183,5,.16); color: #fff; border-color: rgba(242,183,5,.5); }
+.sidebar .button.ghost:hover { background: rgba(253,190,20,.16); color: #fff; border-color: rgba(253,190,20,.5); }
 @media (max-width: 1200px) { .sidebar-brand img { max-width: 214px; } }
 
 /* Avatars: gold monogram on green text */
@@ -766,14 +766,14 @@ td[data-label="RFA Number"] > b, td[data-label="Date Filed"] { white-space: nowr
   position: relative; overflow: hidden; isolation: isolate;
   margin-bottom: 1.35rem; padding: 1.9rem 2rem 2.1rem; border-radius: var(--radius-md); color: #fff;
   background:
-    repeating-linear-gradient(135deg, rgba(242,183,5,.09) 0 2px, transparent 2px 22px),
+    repeating-linear-gradient(135deg, rgba(253,190,20,.09) 0 2px, transparent 2px 22px),
     linear-gradient(120deg, var(--brand-deep) 0%, var(--brand) 55%, var(--brand-2) 100%);
   border-bottom: 5px solid var(--gold);
-  box-shadow: 0 10px 24px -14px rgba(6,64,42,.7);
+  box-shadow: 0 10px 24px -14px rgba(0,90,49,.7);
 }
 .dashboard-hero::after {
   content: ""; position: absolute; right: -40px; top: -40px; width: 220px; height: 220px; z-index: -1; pointer-events: none;
-  border-radius: 50%; border: 28px solid rgba(242,183,5,.16);
+  border-radius: 50%; border: 28px solid rgba(253,190,20,.16);
 }
 .dashboard-hero h1 { color: #fff; }
 .dashboard-hero p { color: rgba(255,255,255,.88); }
@@ -789,7 +789,7 @@ td[data-label="RFA Number"] > b, td[data-label="Date Filed"] { white-space: nowr
 .login-title h1 { color: var(--brand); }
 .login-aside {
   background:
-    radial-gradient(circle at 78% 22%, transparent 0 92px, rgba(242,183,5,.22) 93px 120px, transparent 121px),
+    radial-gradient(circle at 78% 22%, transparent 0 92px, rgba(253,190,20,.22) 93px 120px, transparent 121px),
     repeating-linear-gradient(135deg, rgba(255,255,255,.05) 0 2px, transparent 2px 26px),
     linear-gradient(160deg, var(--brand-2) 0%, var(--brand) 40%, var(--brand-deep) 100%);
 }
@@ -1010,3 +1010,14 @@ html { touch-action: manipulation; }
 .my-decision.returned { color: #9a5b00; }
 .my-decision.disapproved { color: var(--red); }
 td .my-decision + small { display: block; color: var(--muted); font-size: var(--text-xs); margin-top: 2px; }
+
+/* UNC Bataan wordmark (text, no crest) and FEU centennial logo */
+.wordmark { font-family: var(--font-serif); font-weight: 700; font-size: 1.9rem; line-height: 1.1; color: var(--brand); letter-spacing: -.01em; white-space: nowrap; }
+.wordmark.light { color: #fff; font-size: 1.55rem; }
+.login-brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.login-brand .centennial-logo { height: 72px; width: auto; }
+.centennial-logo.header { height: 40px; width: auto; }
+.print-brand .wordmark { font-size: 1.6rem; }
+.print-brand-right { display: flex; align-items: center; gap: 1rem; }
+.print-brand .centennial-logo { height: 54px; width: auto; }
+@media (max-width: 620px) { .centennial-logo.header { display: none; } .login-brand .centennial-logo { height: 58px; } .print-brand-right { width: 100%; justify-content: space-between; } }

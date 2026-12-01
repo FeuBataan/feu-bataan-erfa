@@ -156,10 +156,13 @@ export function RfaDetailPage() {
     <article className={`rfa-document${pdfStatuses.has(rfa.STATUS) ? '' : ' not-final'}${rfa.STATUS === 'CANCELLED' ? ' is-cancelled' : ''}`}>
       {rfa.STATUS === 'CANCELLED' && <div className="print-cancelled" aria-hidden="true">CANCELLED</div>}
       <header className="print-brand">
-        <img src={`${import.meta.env.BASE_URL}school-logo.svg`} alt="UNC Bataan" />
-        <div>
+        <span className="wordmark">UNC Bataan</span>
+        <div className="print-brand-right">
+          <div>
           <b>REQUEST FOR APPROVAL (RFA) FORM</b>
           <span>{rfaNumberLabel(rfa.RFA_NUMBER)}</span>
+          </div>
+          <img src={`${import.meta.env.BASE_URL}centennial-logo.png`} alt="FEU 100 years, 1928 to 2028" className="centennial-logo" />
         </div>
       </header>
 
