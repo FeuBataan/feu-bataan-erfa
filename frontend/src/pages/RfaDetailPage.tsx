@@ -156,6 +156,7 @@ export function RfaDetailPage() {
     <article className={`rfa-document${pdfStatuses.has(rfa.STATUS) ? '' : ' not-final'}${rfa.STATUS === 'CANCELLED' ? ' is-cancelled' : ''}`}>
       {rfa.STATUS === 'CANCELLED' && <div className="print-cancelled" aria-hidden="true">CANCELLED</div>}
       <header className="print-brand">
+        <img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="Far Eastern University" className="feu-logo" />
         <div className="print-brand-right">
           <div>
           <b>REQUEST FOR APPROVAL (RFA) FORM</b>

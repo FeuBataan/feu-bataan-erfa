@@ -184,6 +184,7 @@ export function Layout() {
 
   return <div className="app-shell">
     <aside className="sidebar">
+      <div className="sidebar-brand"><img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="Far Eastern University" className="feu-logo" /></div>
       <nav className="sidebar-nav" aria-label="Main navigation">
         <span className="sidebar-nav-label">Navigation</span>
         <NavLink to="/" end><Home /> Dashboard</NavLink>
