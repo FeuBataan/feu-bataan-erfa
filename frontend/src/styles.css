@@ -1014,10 +1014,10 @@ td .my-decision + small { display: block; color: var(--muted); font-size: var(--
 /* UNC Bataan wordmark (text, no crest) and FEU centennial logo */
 .wordmark { font-family: var(--font-serif); font-weight: 700; font-size: 1.9rem; line-height: 1.1; color: var(--brand); letter-spacing: -.01em; white-space: nowrap; }
 .wordmark.light { color: #fff; font-size: 1.55rem; }
-.login-brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.login-brand { display: flex; align-items: center; justify-content: flex-start; gap: 1rem; margin-bottom: 2rem; }
 .login-brand .centennial-logo { height: 72px; width: auto; }
 .centennial-logo.header { height: 40px; width: auto; }
 .print-brand .wordmark { font-size: 1.6rem; }
-.print-brand-right { display: flex; align-items: center; gap: 1rem; }
+.print-brand-right { display: flex; align-items: center; gap: 1rem; margin-left: auto; }
 .print-brand .centennial-logo { height: 54px; width: auto; }
 @media (max-width: 620px) { .centennial-logo.header { display: none; } .login-brand .centennial-logo { height: 58px; } .print-brand-right { width: 100%; justify-content: space-between; } }

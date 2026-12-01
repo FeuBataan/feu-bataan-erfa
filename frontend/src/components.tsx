@@ -184,10 +184,6 @@ export function Layout() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="sidebar-brand">
-        <span className="wordmark light">UNC Bataan</span>
-      </div>
-
       <nav className="sidebar-nav" aria-label="Main navigation">
         <span className="sidebar-nav-label">Navigation</span>
         <NavLink to="/" end><Home /> Dashboard</NavLink>
