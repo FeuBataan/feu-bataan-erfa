@@ -1042,3 +1042,6 @@ h2, h3, .panel-header h2, .form-card h2, .form-card h3, .login-aside-content b {
 .print-brand .feu-campus { font-size: 11px; }
 /* Small uppercase section labels use the same grey as the total labels (e.g. COMBINED TOTAL) */
 .eyebrow, .eyebrow.orange, .login-title > span { color: #63748a; }
+/* Dashboard banner: flat FEU green, no pattern, ring, gold rule or shadow */
+.dashboard-hero { background: var(--brand); border-bottom: 0; box-shadow: none; }
+.dashboard-hero::after { display: none; }
