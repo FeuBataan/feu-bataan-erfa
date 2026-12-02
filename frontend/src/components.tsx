@@ -184,7 +184,7 @@ export function Layout() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="sidebar-brand"><img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="Far Eastern University" className="feu-logo" /></div>
+      <div className="sidebar-brand"><FeuBrand /></div>
       <nav className="sidebar-nav" aria-label="Main navigation">
         <span className="sidebar-nav-label">Navigation</span>
         <NavLink to="/" end><Home /> Dashboard</NavLink>
@@ -253,5 +253,13 @@ export function Layout() {
         <NavLink to="/admin/expense-reports" role="menuitem"><BarChart3 />Expense Reports</NavLink>
       </div>
     </>}
+  </div>;
+}
+
+/** FEU seal and wordmark with "BATAAN" set under the letters. */
+export function FeuBrand({ className = '' }: { className?: string }) {
+  return <div className={`feu-brand ${className}`.trim()}>
+    <img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="FEU" className="feu-logo" />
+    <span className="feu-campus">BATAAN</span>
   </div>;
 }

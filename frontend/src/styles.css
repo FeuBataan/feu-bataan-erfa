@@ -681,7 +681,7 @@ tbody tr:last-child td { border-bottom: 0; }
   --bg: #f5f4ef;             /* warm paper background */
   --line: #e2e0d6;
   --line-light: #eeece5;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-serif: var(--font-sans);
   --radius-sm: 4px;
   --radius: 6px;
   --radius-md: 8px;
@@ -1028,3 +1028,15 @@ td .my-decision + small { display: block; color: var(--muted); font-size: var(--
 .sidebar-brand img.feu-logo { width: auto; height: 50px; max-width: 100%; filter: none; }
 .print-brand img.feu-logo { width: auto; height: 50px; }
 @media (max-width: 620px) { .login-brand .feu-logo { height: 46px; } .login-brand .centennial-logo { height: 52px; } }
+
+/* Headings: light, modern sans (Inter), same family as the body text */
+h1, h2, h3, .login-title h1, .login-aside-content b, .panel-header h2, .form-card h2, .form-card h3, .content-header-left b { font-family: var(--font-sans); letter-spacing: -.02em; }
+h1, .login-title h1 { font-weight: 600; }
+h2, h3, .panel-header h2, .form-card h2, .form-card h3, .login-aside-content b { font-weight: 600; }
+.content-header-left b { font-weight: 600; }
+
+/* FEU logo with BATAAN under the FEU letters (the seal is the left ~35% of the image) */
+.feu-brand { display: inline-flex; flex-direction: column; align-items: stretch; line-height: 1; }
+.feu-brand .feu-campus { margin-left: 36%; text-align: center; color: var(--brand); font-weight: 700; letter-spacing: .32em; padding-left: .32em; font-size: 13px; margin-top: 3px; }
+.sidebar-brand .feu-campus { font-size: 11px; }
+.print-brand .feu-campus { font-size: 11px; }

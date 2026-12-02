@@ -5,7 +5,7 @@ import { api, peek } from '../api';
 import { AttachmentViewer, fetchAttachment, saveBlob, viewKind } from './AttachmentViewer';
 import { dismissDecision, failedDecision, startDecision } from '../decisions';
 import { useAuth } from '../auth';
-import { Dialog, ErrorNotice, Spinner, StatusBadge, SuccessNotice } from '../components';
+import { Dialog, ErrorNotice, FeuBrand, Spinner, StatusBadge, SuccessNotice } from '../components';
 import { date, dateTime, displayName, expenseClassificationLabel, money, rfaNumberLabel, schoolYearLabel, stepLabel } from '../format';
 import type { Approval, ApprovalStep, Attachment, Audit, Rfa, RfaDetail } from '../types';
 
@@ -156,7 +156,7 @@ export function RfaDetailPage() {
     <article className={`rfa-document${pdfStatuses.has(rfa.STATUS) ? '' : ' not-final'}${rfa.STATUS === 'CANCELLED' ? ' is-cancelled' : ''}`}>
       {rfa.STATUS === 'CANCELLED' && <div className="print-cancelled" aria-hidden="true">CANCELLED</div>}
       <header className="print-brand">
-        <img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="Far Eastern University" className="feu-logo" />
+        <FeuBrand />
         <div className="print-brand-right">
           <div>
           <b>REQUEST FOR APPROVAL (RFA) FORM</b>

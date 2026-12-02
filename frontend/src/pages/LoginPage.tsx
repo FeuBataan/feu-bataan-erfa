@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { ErrorNotice, Spinner } from '../components';
+import { ErrorNotice, FeuBrand, Spinner } from '../components';
 import { getToken, isConfigured } from '../api';
 import { useAuth } from '../auth';
 import { rememberSignedOut, signedOutHere, trySingleSignOn } from '../microsoftSignIn';
@@ -29,7 +29,7 @@ export function LoginPage() {
   return <main className="login-page">
     <section className="login-card" aria-labelledby="login-title">
       <div className="login-content">
-        <div className="login-brand"><img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="Far Eastern University" className="feu-logo" /><img src={`${import.meta.env.BASE_URL}centennial-logo.png`} alt="FEU 100 years, 1928 to 2028" className="centennial-logo" /></div>
+        <div className="login-brand"><FeuBrand /><img src={`${import.meta.env.BASE_URL}centennial-logo.png`} alt="FEU 100 years, 1928 to 2028" className="centennial-logo" /></div>
         <div className="login-title">
           <span>INTERNAL CONTROLS INITIATIVE</span>
           <h1 id="login-title">Electronic Request<br />for Approval</h1>
