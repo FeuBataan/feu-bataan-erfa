@@ -57,6 +57,7 @@ export function RfaFormPage() {
   const { user } = useAuth();
   const [form, setForm] = useState<FormState>(blank);
   const [existing, setExisting] = useState<Rfa | null>(null);
+  const [rejectedTargetDate, setRejectedTargetDate] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [employees, setEmployees] = useState<EmployeeDirectory>([]);
   const [assignments, setAssignments] = useState<ApprovalAssignments>(emptyLegacyAssignments);
@@ -257,9 +258,17 @@ export function RfaFormPage() {
           </label>}
           <label className="field">
             <span>Target Date <b>*</b></span>
-            <input required type="date" min={earliestTargetDate()} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
-            {form.targetDate && form.targetDate < earliestTargetDate()
-              ? <div className="target-date-rule too-soon" role="alert"><AlertTriangle size={16} aria-hidden /><span><b>Too soon.</b> Choose {date(earliestTargetDate())} or later. RFAs must be filed at least 2 weeks before the Target Date.</span></div>
+            <input required type="date" min={earliestTargetDate()} value={form.targetDate}
+              onChange={(e) => {
+                // A full date earlier than allowed (picked or pasted) is not accepted. Partly typed
+                // years are left alone until the field is left, so typing still works.
+                const value = e.target.value;
+                if (value && Number(value.slice(0, 4)) >= new Date().getFullYear() && value < earliestTargetDate()) { setRejectedTargetDate(value); set('targetDate', ''); return; }
+                setRejectedTargetDate(''); set('targetDate', value);
+              }}
+              onBlur={(e) => { const value = e.target.value; if (value && value < earliestTargetDate()) { setRejectedTargetDate(value); set('targetDate', ''); } }} />
+            {rejectedTargetDate || (form.targetDate && form.targetDate < earliestTargetDate())
+              ? <div className="target-date-rule too-soon" role="alert"><AlertTriangle size={16} aria-hidden /><span><b>{rejectedTargetDate ? `${date(rejectedTargetDate)} is too soon and was not accepted.` : 'Too soon.'}</b> Choose {date(earliestTargetDate())} or later. RFAs must be filed at least 2 weeks before the Target Date.</span></div>
               : <div className="target-date-rule"><AlertTriangle size={16} aria-hidden /><span><b>File at least 2 weeks ahead.</b> Target Date must be {date(earliestTargetDate())} or later.</span></div>}
           </label>
         </div>
