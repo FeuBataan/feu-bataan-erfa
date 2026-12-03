@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, FileText, Paperclip, Save, Send, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, FileText, Paperclip, Save, Send, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fileToBase64 } from '../api';
@@ -258,7 +258,9 @@ export function RfaFormPage() {
           <label className="field">
             <span>Target Date <b>*</b></span>
             <input required type="date" min={earliestTargetDate()} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
-            <small className="muted">At least 2 weeks from today: {date(earliestTargetDate())} or later.</small>
+            {form.targetDate && form.targetDate < earliestTargetDate()
+              ? <div className="target-date-rule too-soon" role="alert"><AlertTriangle size={16} aria-hidden /><span><b>Too soon.</b> Choose {date(earliestTargetDate())} or later. RFAs must be filed at least 2 weeks before the Target Date.</span></div>
+              : <div className="target-date-rule"><AlertTriangle size={16} aria-hidden /><span><b>File at least 2 weeks ahead.</b> Target Date must be {date(earliestTargetDate())} or later.</span></div>}
           </label>
         </div>
       </section>

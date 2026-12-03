@@ -1045,3 +1045,8 @@ h2, h3, .panel-header h2, .form-card h2, .form-card h3, .login-aside-content b {
 /* Dashboard banner: flat FEU green, no pattern, ring, gold rule or shadow */
 .dashboard-hero { background: var(--brand); border-bottom: 0; box-shadow: none; }
 .dashboard-hero::after { display: none; }
+/* Target Date 2-week rule notice */
+.target-date-rule { display: flex; gap: .55rem; align-items: flex-start; margin-top: .5rem; padding: .65rem .8rem; border: 1px solid var(--gold-line); border-left: 4px solid var(--gold); border-radius: var(--radius-sm); background: var(--gold-soft); color: #5c4400; font-size: var(--text-sm); line-height: 1.45; }
+.target-date-rule svg { flex: none; margin-top: 2px; color: #a17600; }
+.target-date-rule.too-soon { border-color: #f1b8b4; border-left-color: var(--red); background: var(--red-soft); color: #8a1c21; }
+.target-date-rule.too-soon svg { color: var(--red); }
