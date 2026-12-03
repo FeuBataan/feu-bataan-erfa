@@ -1037,7 +1037,7 @@ h2, h3, .panel-header h2, .form-card h2, .form-card h3, .login-aside-content b {
 
 /* FEU logo with BATAAN under the FEU letters (the seal is the left ~35% of the image) */
 .feu-brand { display: inline-flex; flex-direction: column; align-items: stretch; line-height: 1; }
-.feu-brand .feu-campus { margin-left: 36%; text-align: center; color: var(--brand); font-weight: 700; letter-spacing: .32em; padding-left: .32em; font-size: 13px; margin-top: 3px; }
+.feu-brand .feu-campus { margin-left: 36%; text-align: center; color: var(--brand); font-weight: 700; letter-spacing: .18em; padding-left: .18em; font-size: 13px; white-space: nowrap; margin-top: 3px; }
 .sidebar-brand .feu-campus { font-size: 11px; }
 .print-brand .feu-campus { font-size: 11px; }
 /* Small uppercase section labels use the same grey as the total labels (e.g. COMBINED TOTAL) */

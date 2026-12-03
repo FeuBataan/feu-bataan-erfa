@@ -256,10 +256,10 @@ export function Layout() {
   </div>;
 }
 
-/** FEU seal and wordmark with "BATAAN" set under the letters. */
+/** FEU seal and wordmark with "UNC BATAAN" set under the letters. */
 export function FeuBrand({ className = '' }: { className?: string }) {
   return <div className={`feu-brand ${className}`.trim()}>
     <img src={`${import.meta.env.BASE_URL}feu-logo.png`} alt="FEU" className="feu-logo" />
-    <span className="feu-campus">BATAAN</span>
+    <span className="feu-campus">UNC BATAAN</span>
   </div>;
 }
