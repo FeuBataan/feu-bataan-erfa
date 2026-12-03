@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fileToBase64 } from '../api';
 import { useAuth } from '../auth';
 import { ErrorNotice, Spinner } from '../components';
-import { currentSchoolYear, dateInputValue, displayName, isFiscalYear, isPdfFile, money, schoolYearLabel } from '../format';
+import { currentSchoolYear, date, dateInputValue, displayName, earliestTargetDate, isFiscalYear, isPdfFile, money, schoolYearLabel } from '../format';
 import type { ApprovalAssignments, ApprovalSection, Department, EligibleApprover, EmployeeDirectory, Rfa, RfaDetail } from '../types';
 
 interface FormState {
@@ -118,6 +118,11 @@ export function RfaFormPage() {
     setError('');
     try {
       const isV2Edit = existing?.CURRENT_MATRIX_ID === fixedV2Marker;
+      if (submit) {
+        const earliest = earliestTargetDate();
+        if (!form.targetDate) throw new Error('Target Date is required.');
+        if (form.targetDate < earliest) throw new Error(`Target Date must be at least 2 weeks from today: ${date(earliest)} or later. Please file RFAs ahead of time.`);
+      }
       if (!usesLegacyWorkflow && !isV2Edit) {
         if (!form.expenseClassification) throw new Error('Expense Classification is required: tick OPEX or CAPEX.');
         if (!['OPEX', 'CAPEX'].includes(form.expenseClassification)) throw new Error('Expense Classification must be OPEX or CAPEX.');
@@ -252,7 +257,8 @@ export function RfaFormPage() {
           </label>}
           <label className="field">
             <span>Target Date <b>*</b></span>
-            <input required type="date" value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
+            <input required type="date" min={earliestTargetDate()} value={form.targetDate} onChange={(e) => set('targetDate', e.target.value)} />
+            <small className="muted">At least 2 weeks from today: {date(earliestTargetDate())} or later.</small>
           </label>
         </div>
       </section>

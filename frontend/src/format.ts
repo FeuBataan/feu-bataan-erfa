@@ -64,3 +64,12 @@ export const dateTime = (value: string): string => value ? new Intl.DateTimeForm
 export function isPdfFile(file: { name: string; type: string }): boolean {
   return /\.pdf$/i.test(file.name.trim()) && (file.type === 'application/pdf' || file.type === '');
 }
+
+/** Earliest Target Date for an RFA submitted today (Manila time): 2 weeks ahead, as yyyy-MM-dd. */
+export const TARGET_DATE_LEAD_DAYS = 14;
+export function earliestTargetDate(now = new Date()): string {
+  const manilaToday = new Date(now.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const day = new Date(`${manilaToday}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + TARGET_DATE_LEAD_DAYS);
+  return day.toISOString().slice(0, 10);
+}
