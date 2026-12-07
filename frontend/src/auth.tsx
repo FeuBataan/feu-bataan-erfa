@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, ApiError, getToken, onSessionProblem, peekSession, setToken, setTokenRenewer, tokenExpiresAt } from './api';
+import { api, ApiError, getToken, onSessionProblem, peekSession, prefetch, setToken, setTokenRenewer, tokenExpiresAt } from './api';
 import { forgetMicrosoftSignIn, rememberSignedOut, renewMicrosoftToken } from './microsoftSignIn';
 import type { SessionUser } from './types';
 
@@ -53,7 +53,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(''); setUser(null); setSessionExpired(false); setError(message);
   }), []);
 
-  const acceptCredential = useCallback(async (token: string) => { setToken(token); await loadSession(); }, [loadSession]);
+  // Load the dashboard alongside the sign-in check (not after it): each request to Google takes
+  // over a second, so the home page is ready about that much sooner.
+  const acceptCredential = useCallback(async (token: string) => { setToken(token); prefetch('dashboard.home', {}, true); await loadSession(); }, [loadSession]);
 
   const renewCredential = useCallback(async (token: string) => {
     const previousEmail = user?.EMAIL?.toLowerCase() ?? '';

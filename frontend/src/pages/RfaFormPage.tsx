@@ -1,7 +1,7 @@
 import { AlertTriangle, ArrowLeft, Check, FileText, Paperclip, Save, Send, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, fileToBase64 } from '../api';
+import { api, fileToBase64, remember } from '../api';
 import { useAuth } from '../auth';
 import { ErrorNotice, Spinner } from '../components';
 import { currentSchoolYear, date, dateInputValue, displayName, earliestTargetDate, isFiscalYear, isPdfFile, money, schoolYearLabel } from '../format';
@@ -37,6 +37,8 @@ const legacySections: Array<{ key: ApprovalSection; label: string }> = [
 const emptyLegacyAssignments = (): ApprovalAssignments => ({ RECOMMENDING_APPROVAL: [], REVIEWED_AND_NOTED: [], REVIEWED_BY: [], NOTED_BY: [], INVOLVED_DEPARTMENT_HEAD: [], APPROVED_BY: [] } as unknown as ApprovalAssignments);
 const assignmentWorkflowMarker = 'RFA_ASSIGNMENTS_V1';
 const fixedV2Marker = 'RFA_FIXED_V2';
+// Files up to this total go along with the save itself in one request (Google accepts about 50 MB).
+const ONE_GO_MAX_BYTES = 20 * 1000 * 1000;
 
 type FixedRoutePreview = {
   assignments?: Record<string, EligibleApprover[]>;
@@ -152,9 +154,36 @@ export function RfaFormPage() {
             includeProcurement: form.includeProcurement,
             notedByNotApplicable: notedByNa
           };
+      // Usual case: save, attach the PDFs and submit in ONE request (each request to Google takes
+      // over a second), and get the RFA's page back with it so it opens at once.
+      const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+      if (totalBytes <= ONE_GO_MAX_BYTES) {
+        const encoded = await Promise.all(files.map(async (file) => ({ fileName: file.name, mimeType: 'application/pdf', base64: await fileToBase64(file) })));
+        const saved = await api<{ rfa: Rfa; detail: RfaDetail | null; submitError?: string; filesSaved?: number }>('rfa.save', { ...(existing ? { rfaId: existing.RFA_ID } : {}), ...payload, files: encoded, submit });
+        if (saved.submitError) {
+          // The RFA was saved but a later step failed. Keep editing that same RFA (and keep any
+          // files not stored yet) so trying again does not create a second one.
+          const left = files.slice(saved.filesSaved ?? 0);
+          setExisting(saved.rfa);
+          setFiles(left);
+          throw new Error(`${saved.submitError} Your entries were saved${left.length ? `; ${left.length === 1 ? '1 file was' : `${left.length} files were`} not attached yet` : ''}.`);
+        }
+        if (saved.detail) remember('rfa.detail', { rfaId: saved.rfa.RFA_ID }, saved.detail);
+        navigate(`/rfa/${saved.rfa.RFA_ID}`, { replace: true });
+        return;
+      }
+      // Very large sets of files: save first, then upload up to three files at a time.
       const rfa = existing ? await api<Rfa>('rfa.update', { rfaId: existing.RFA_ID, ...payload }) : await api<Rfa>('rfa.create', payload);
-      for (const file of files) await api('attachment.upload', { rfaId: rfa.RFA_ID, fileName: file.name, mimeType: 'application/pdf', base64: await fileToBase64(file) });
-      if (submit) await api(existing?.STATUS === 'RETURNED' ? 'rfa.resubmit' : 'rfa.submit', { rfaId: rfa.RFA_ID });
+      if (!existing) setExisting(rfa);
+      const queue = [...files];
+      const worker = async () => {
+        for (let file = queue.shift(); file; file = queue.shift()) {
+          await api('attachment.upload', { rfaId: rfa.RFA_ID, fileName: file.name, mimeType: 'application/pdf', base64: await fileToBase64(file) });
+          setFiles((current) => current.filter((kept) => kept !== file));
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+      if (submit) await api(rfa.STATUS === 'RETURNED' ? 'rfa.resubmit' : 'rfa.submit', { rfaId: rfa.RFA_ID });
       navigate(`/rfa/${rfa.RFA_ID}`, { replace: true });
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'The RFA could not be saved.'); }
     finally { setSaving(false); }

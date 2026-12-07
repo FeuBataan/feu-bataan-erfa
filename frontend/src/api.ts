@@ -83,6 +83,11 @@ function forgetAfterChange(action: string, payload: Record<string, unknown>): vo
 
 /** The signed-in user from earlier in this tab, so a reload can open the app at once. */
 export function peekSession<T>(): T | undefined { return storedSession as T | undefined; }
+/** Keep an answer that came back with a change (such as an RFA's page after saving it) so it shows at once. */
+export function remember(action: string, payload: Record<string, unknown>, data: unknown): void {
+  lastGood.set(viewKey(action, payload), data);
+  persistSoon();
+}
 /** Last data loaded for this read during this visit, or undefined. Pages show it while refreshing. */
 export function peek<T>(action: string, payload: Record<string, unknown> = {}): T | undefined {
   return lastGood.get(viewKey(action, payload)) as T | undefined;
@@ -140,14 +145,16 @@ export function setToken(token: string): void {
 }
 export function isConfigured(): boolean { return Boolean(API_URL && ((import.meta.env.VITE_MS_CLIENT_ID && import.meta.env.VITE_MS_TENANT_ID) || import.meta.env.VITE_GOOGLE_CLIENT_ID)); }
 
-export async function api<T>(action: string, payload: Record<string, unknown> = {}): Promise<T> {
+// quiet: a background load (prefetch) never raises the sign-in prompts itself; the page that
+// needs the data, or the session check, reports any sign-in problem.
+export async function api<T>(action: string, payload: Record<string, unknown> = {}, quiet = false): Promise<T> {
   if (!API_URL) throw new ApiError('CONFIGURATION_REQUIRED', 'The eRFA API URL is not configured.');
   let idToken = getToken();
   if (idToken && tokenExpiresAt(idToken) && tokenExpiresAt(idToken) - RENEW_MARGIN_MS <= Date.now()) idToken = await renewedToken(idToken);
   if (idToken && action !== 'session') {
     const expiresAt = tokenExpiresAt(idToken);
     if (expiresAt && expiresAt - EXPIRY_MARGIN_MS <= Date.now()) {
-      reportSessionProblem('expired', SESSION_EXPIRED_MESSAGE);
+      if (!quiet) reportSessionProblem('expired', SESSION_EXPIRED_MESSAGE);
       throw new ApiError('SESSION_EXPIRED', SESSION_EXPIRED_MESSAGE);
     }
   }
@@ -182,8 +189,8 @@ export async function api<T>(action: string, payload: Record<string, unknown> = 
     backend = result.performance;
     if (!result.ok || result.data === undefined) {
       const code = result.error?.code ?? 'SERVER_ERROR';
-      if (action !== 'session' && code === 'UNAUTHORIZED') { reportSessionProblem('expired', SESSION_EXPIRED_MESSAGE); throw new ApiError('SESSION_EXPIRED', SESSION_EXPIRED_MESSAGE); }
-      if (action !== 'session' && (code === 'INACTIVE_USER' || code === 'NOT_REGISTERED')) reportSessionProblem('revoked', result.error?.message ?? 'Your eRFA access has ended.');
+      if (!quiet && action !== 'session' && code === 'UNAUTHORIZED') { reportSessionProblem('expired', SESSION_EXPIRED_MESSAGE); throw new ApiError('SESSION_EXPIRED', SESSION_EXPIRED_MESSAGE); }
+      if (!quiet && action !== 'session' && (code === 'INACTIVE_USER' || code === 'NOT_REGISTERED')) reportSessionProblem('revoked', result.error?.message ?? 'Your eRFA access has ended.');
       throw new ApiError(code, result.error?.message ?? 'The request could not be completed.');
     }
     if (cacheable) readCache.set(key, { at: Date.now(), data: result.data });
@@ -213,13 +220,13 @@ export async function api<T>(action: string, payload: Record<string, unknown> = 
  * (the page loads normally if a prefetch failed), and a recent copy is never fetched twice.
  */
 const recentPrefetch = new Map<string, number>();
-export function prefetch(action: string, payload: Record<string, unknown> = {}): void {
+export function prefetch(action: string, payload: Record<string, unknown> = {}, quiet = false): void {
   if (!coalescedReads.has(action) || !getToken()) return;
   const key = viewKey(action, payload);
   const last = recentPrefetch.get(key) ?? 0;
   if (Date.now() - last < READ_CACHE_TTL_MS) return;
   recentPrefetch.set(key, Date.now());
-  api(action, payload).catch(() => recentPrefetch.delete(key));
+  api(action, payload, quiet).catch(() => recentPrefetch.delete(key));
 }
 
 export function fileToBase64(file: File): Promise<string> {

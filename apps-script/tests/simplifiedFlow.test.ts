@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { commitApprovedFinancialRfa, expenseMonitoringReport, financialDetail, financialRfaFields, summarizeBudget } from '../src/budget';
 import { loadRoles, rememberFormerHolders } from '../src/roles';
-import { allRfasScope, createRfa, decideRfa, detailRfa, fixedRoutePreview, listActedByMe, listAllRfas, listForApproval, listRfas, submitRfa, transitionCloseout } from '../src/workflow';
+import { allRfasScope, createRfa, decideRfa, detailRfa, fixedRoutePreview, listActedByMe, listAllRfas, listForApproval, listRfas, saveRfaInOneGo, submitRfa, transitionCloseout } from '../src/workflow';
 import type { BudgetTransactionRecord, DepartmentBudgetRecord, RfaRecord, SessionUser, SheetRecord } from '../src/types';
 
 const sheets = new Map<string, SheetRecord[]>();
@@ -150,6 +150,40 @@ function commitments(rfaId: string) { return (sheets.get('BUDGET_TRANSACTIONS') 
 function userById(id: string): SessionUser {
   return (users.find((u) => String(u.USER_ID) === id) as unknown as SessionUser);
 }
+
+describe('Saving in one request', () => {
+  it('creates and submits in one call and sends the RFA page back', () => {
+    const req = requesterFor('it');
+    const result = saveRfaInOneGo(req, { ...input({ requestedAmount: '10000', budgetAllocation: 10000 }), files: [], submit: true }) as { rfa: RfaRecord; detail: { rfa: RfaRecord } | null; submitError: string };
+    expect(result.submitError).toBe('');
+    expect(result.rfa.STATUS).toBe('PENDING_RECOMMENDING_APPROVAL');
+    expect(result.rfa.RFA_NUMBER).toMatch(/^RFA-\d{4}-\d{4}$/);
+    expect(result.detail?.rfa.RFA_ID).toBe(result.rfa.RFA_ID);
+    expect(sheets.get('RFA')).toHaveLength(1);
+  });
+
+  it('saves a draft without submitting, and refuses a non-PDF before saving anything', () => {
+    vi.stubGlobal('Utilities', { base64Decode: (text: string) => Array.from(Buffer.from(text, 'base64')) });
+    const req = requesterFor('it');
+    const draft = saveRfaInOneGo(req, { ...input(), files: [], submit: false }) as { rfa: RfaRecord };
+    expect(draft.rfa.STATUS).toBe('DRAFT');
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
+    expect(() => saveRfaInOneGo(req, { ...input({ requestTitle: 'Second' }), files: [{ fileName: 'photo.pdf', mimeType: 'application/pdf', base64: jpeg }], submit: true })).toThrow('not a valid PDF');
+    expect(sheets.get('RFA')).toHaveLength(1); // nothing half-saved
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the saved draft when only submitting is refused, so a retry updates it', () => {
+    const req = requesterFor('it');
+    const first = saveRfaInOneGo(req, { ...input({ targetDate: '2000-01-01' }), files: [], submit: true }) as { rfa: RfaRecord; submitError: string };
+    expect(first.submitError).toContain('Target Date');
+    expect(first.rfa.STATUS).toBe('DRAFT');
+    const retry = saveRfaInOneGo(req, { ...input(), rfaId: first.rfa.RFA_ID, files: [], submit: true }) as { rfa: RfaRecord; submitError: string };
+    expect(retry.submitError).toBe('');
+    expect(retry.rfa.RFA_ID).toBe(first.rfa.RFA_ID);
+    expect(sheets.get('RFA')).toHaveLength(1);
+  });
+});
 
 describe('Done by me', () => {
   it('lists what a head decided, even while the RFA is still routing, but not their own submissions', () => {
