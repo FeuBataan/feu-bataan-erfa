@@ -1,6 +1,6 @@
+import { canViewExpenses } from './auth';
 import { currentSchoolYear } from './archive';
 import { expenseMonitoringReport } from './budget';
-import { toBoolean } from './core';
 import { dashboardRfas } from './workflow';
 import type { SessionUser } from './types';
 
@@ -8,7 +8,7 @@ import type { SessionUser } from './types';
 export function dashboardHome(user: SessionUser): Record<string, unknown> {
   const result = dashboardRfas(user);
   let expenseMonitoring: Record<string, unknown> | null = null;
-  if (toBoolean(user.IS_ADMIN)) {
+  if (canViewExpenses(user)) {
     try { expenseMonitoring = expenseMonitoringReport(user, { fiscalYear: String(currentSchoolYear()) }); }
     catch { expenseMonitoring = null; }
   }

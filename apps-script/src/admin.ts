@@ -1,7 +1,7 @@
 import { audit } from './audit';
 import { normalizeEmail, parsePresidentThresholdCents, toBoolean } from './core';
 import { requireCapability } from './auth';
-import { all, allTail, findBy, getDatabase, getSetting, insert, newId, nowIso, resetPerRequestCache, setSetting, updateBy } from './store';
+import { all, allTail, ensureHeaders, findBy, getDatabase, getSetting, insert, newId, nowIso, resetPerRequestCache, setSetting, updateBy } from './store';
 import type { ApprovalStep, DepartmentHeadRecord, DepartmentRecord, MatrixRecord, RfaRecord, SessionUser, SheetRecord, UserRecord } from './types';
 import { APPROVAL_STEPS, SHEETS } from './constants';
 import { loadRoles, rememberFormerHolders, saveRoles } from './roles';
@@ -154,6 +154,7 @@ export function cleanImportedData(actor: SessionUser, payload: Record<string, un
 
 export function saveUser(actor: SessionUser, payload: Record<string, unknown>): UserRecord {
   requireCapability(actor, 'IS_ADMIN');
+  try { ensureHeaders('USERS'); } catch { /* header is cosmetic; values are stored by position */ }
   const timestamp = nowIso();
   const id = String(payload.userId ?? '');
   const email = normalizeEmail(required(payload.email, 'Email'));
@@ -164,7 +165,7 @@ export function saveUser(actor: SessionUser, payload: Record<string, unknown>): 
   const values = {
     FULL_NAME: required(payload.fullName, 'Full Name'), EMAIL: email, DEPARTMENT_ID: departmentId,
     POSITION: String(payload.position ?? '').trim(), CAN_CREATE_RFA: toBoolean(payload.canCreateRfa),
-    CAN_APPROVE_RFA: toBoolean(payload.canApproveRfa), CAN_IMPLEMENT_RFA: toBoolean(payload.canImplementRfa), IS_ADMIN: toBoolean(payload.isAdmin), ACTIVE: payload.active === undefined ? true : toBoolean(payload.active), UPDATED_AT: timestamp
+    CAN_APPROVE_RFA: toBoolean(payload.canApproveRfa), CAN_IMPLEMENT_RFA: toBoolean(payload.canImplementRfa), CAN_VIEW_EXPENSES: toBoolean(payload.canViewExpenses), IS_ADMIN: toBoolean(payload.isAdmin), ACTIVE: payload.active === undefined ? true : toBoolean(payload.active), UPDATED_AT: timestamp
   };
   if (id) {
     const existing = findBy<UserRecord>('USERS', 'USER_ID', id);

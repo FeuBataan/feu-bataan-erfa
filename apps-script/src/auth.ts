@@ -105,6 +105,18 @@ export function authenticate(token: string): SessionUser {
   return { ...user, DEPARTMENT_NAME: department?.DEPARTMENT_NAME ?? '' };
 }
 
+/** Administrators, and users an administrator allowed, may see Expense Monitoring and Expense Reports. */
+export function canViewExpenses(user: SessionUser): boolean {
+  return toBoolean(user.IS_ADMIN) || toBoolean(user.CAN_VIEW_EXPENSES);
+}
+
+export function requireExpenseViewer(user: SessionUser): void {
+  if (!canViewExpenses(user)) {
+    audit('ACCESS_DENIED', user, '', '', '', 'Missing expense report access.');
+    fail('You do not have permission to view expense reports.', 'FORBIDDEN');
+  }
+}
+
 export function requireCapability(user: SessionUser, capability: 'CAN_CREATE_RFA' | 'CAN_APPROVE_RFA' | 'CAN_IMPLEMENT_RFA' | 'IS_ADMIN'): void {
   if (!toBoolean(user[capability])) {
     audit('ACCESS_DENIED', user, '', '', '', `Missing capability ${capability}.`);
@@ -120,7 +132,7 @@ export function bootstrapAdmin(email: string, fullName: string): UserRecord {
   const timestamp = nowIso();
   const admin: UserRecord = {
     USER_ID: newId('usr'), FULL_NAME: fullName.trim(), EMAIL: normalized, DEPARTMENT_ID: '', POSITION: '',
-    CAN_CREATE_RFA: true, CAN_APPROVE_RFA: true, CAN_IMPLEMENT_RFA: true, IS_ADMIN: true, ACTIVE: true, CREATED_AT: timestamp, UPDATED_AT: timestamp
+    CAN_CREATE_RFA: true, CAN_APPROVE_RFA: true, CAN_IMPLEMENT_RFA: true, CAN_VIEW_EXPENSES: true, IS_ADMIN: true, ACTIVE: true, CREATED_AT: timestamp, UPDATED_AT: timestamp
   };
   insert('USERS', admin);
   audit('USER_CREATED', admin as SessionUser, '', '', '', 'Initial administrator bootstrapped.');

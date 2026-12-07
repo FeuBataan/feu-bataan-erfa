@@ -90,3 +90,6 @@ export const outbox: Array<{ to: string; subject: string }> = [];
 /** Real store batches log rows into one spreadsheet write; in memory every write is already instant. */
 export function withBatchedLogs<T>(operation: () => T): T { return operation(); }
 export function flushPendingRows(): void { /* nothing pending in memory */ }
+
+/** Nothing to do in memory: there is no header row. */
+export function ensureHeaders(_name: string): void { /* no-op */ }

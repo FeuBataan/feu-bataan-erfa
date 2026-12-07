@@ -15,7 +15,8 @@ vi.mock('../src/store', () => ({
   resetPerRequestCache: vi.fn()
 }));
 vi.mock('../src/auth', () => ({
-  requireCapability: vi.fn((user: SessionUser) => { if (!(user as unknown as { IS_ADMIN: boolean }).IS_ADMIN) throw new Error('permission'); })
+  requireCapability: vi.fn((user: SessionUser) => { if (!(user as unknown as { IS_ADMIN: boolean }).IS_ADMIN) throw new Error('permission'); }),
+  requireExpenseViewer: vi.fn((user: SessionUser) => { const u = user as unknown as { IS_ADMIN?: boolean; CAN_VIEW_EXPENSES?: boolean }; if (!u.IS_ADMIN && !u.CAN_VIEW_EXPENSES) throw new Error('permission'); })
 }));
 
 const admin = { USER_ID: 'admin', FULL_NAME: 'Admin', EMAIL: 'admin@example.edu', IS_ADMIN: true } as SessionUser;
@@ -80,7 +81,8 @@ describe('expense monitoring edge cases', () => {
     expect(result.detailRows).toHaveLength(2);
   });
 
-  it('requires admin for reporting', () => {
+  it('requires admin or expense-report access for reporting', () => {
     expect(() => expenseMonitoringReport(requester, { fiscalYear: '2026' })).toThrow('permission');
+    expect(() => expenseMonitoringReport({ ...requester, CAN_VIEW_EXPENSES: true } as SessionUser, { fiscalYear: '2026' })).not.toThrow();
   });
 });

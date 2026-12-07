@@ -4,7 +4,7 @@ export type ApprovalSection = 'RECOMMENDING_APPROVAL' | 'REVIEWED_AND_NOTED' | '
 
 export interface SessionUser {
   USER_ID: string; FULL_NAME: string; EMAIL: string; DEPARTMENT_ID: string; DEPARTMENT_NAME: string; POSITION: string;
-  CAN_CREATE_RFA: boolean; CAN_APPROVE_RFA: boolean; CAN_IMPLEMENT_RFA: boolean; IS_ADMIN: boolean; ACTIVE: boolean;
+  CAN_CREATE_RFA: boolean; CAN_APPROVE_RFA: boolean; CAN_IMPLEMENT_RFA: boolean; CAN_VIEW_EXPENSES?: boolean; IS_ADMIN: boolean; ACTIVE: boolean;
   /** Access to the institution-wide All RFAs register: everything, approved RFAs only (Procurement), or none. */
   ALL_RFAS_SCOPE?: 'all' | 'approved' | 'none';
 }

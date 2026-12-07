@@ -9,6 +9,8 @@ export interface UserRecord extends SheetRecord {
   CAN_CREATE_RFA: boolean;
   CAN_APPROVE_RFA: boolean;
   CAN_IMPLEMENT_RFA: boolean;
+  /** Read-only access to Expense Monitoring and Expense Reports without being an administrator. */
+  CAN_VIEW_EXPENSES: boolean;
   IS_ADMIN: boolean;
   ACTIVE: boolean;
   CREATED_AT: string;

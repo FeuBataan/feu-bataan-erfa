@@ -179,6 +179,7 @@ export function Layout() {
   }, [pending]);
   if (!user) return null;
   const pendingLabel = pending > 0 ? `${pending} request${pending === 1 ? '' : 's'} awaiting your action` : '';
+  const canViewExpenses = Boolean(user.IS_ADMIN || user.CAN_VIEW_EXPENSES);
   const canSeeAll = user.ALL_RFAS_SCOPE === 'all' || user.ALL_RFAS_SCOPE === 'approved';
   const pageTitle = pathname === '/' ? 'Dashboard' : pathname === '/rfas' ? 'My RFAs' : pathname === '/all-rfas' ? 'All RFAs' : pathname === '/rfa/new' ? 'Create RFA' : pathname.startsWith('/approvals') ? 'For My Action' : pathname === '/admin' ? 'Administration' : pathname.startsWith('/admin/expense-monitoring') || pathname.startsWith('/admin/budgets') ? 'Expense Monitoring' : pathname.startsWith('/admin/expense-reports') || pathname.startsWith('/admin/budget-reports') ? 'Expense Reports' : pathname.startsWith('/rfa/') ? 'RFA Detail' : 'Electronic Request for Approval';
 
@@ -192,10 +193,10 @@ export function Layout() {
         {canSeeAll && <NavLink to="/all-rfas"><Files /> All RFAs</NavLink>}
         {user.CAN_CREATE_RFA && <NavLink to="/rfa/new"><FilePlus2 /> Create RFA</NavLink>}
         {user.CAN_APPROVE_RFA && <NavLink to="/approvals" aria-label={pendingLabel ? `For My Action, ${pendingLabel}` : undefined}><ShieldCheck /> For My Action<CountBubble count={pending} className="nav-count" /></NavLink>}
-        {user.IS_ADMIN && <span className="sidebar-nav-label">Administration</span>}
+        {(user.IS_ADMIN || canViewExpenses) && <span className="sidebar-nav-label">{user.IS_ADMIN ? 'Administration' : 'Reports'}</span>}
         {user.IS_ADMIN && <NavLink to="/admin" end><Settings2 /> Administration</NavLink>}
-        {user.IS_ADMIN && <NavLink to="/admin/expense-monitoring"><Wallet /> Expense Monitoring</NavLink>}
-        {user.IS_ADMIN && <NavLink to="/admin/expense-reports"><BarChart3 /> Expense Reports</NavLink>}
+        {canViewExpenses && <NavLink to="/admin/expense-monitoring"><Wallet /> Expense Monitoring</NavLink>}
+        {canViewExpenses && <NavLink to="/admin/expense-reports"><BarChart3 /> Expense Reports</NavLink>}
       </nav>
 
       <div className="sidebar-footer">
@@ -243,12 +244,12 @@ export function Layout() {
       {user.CAN_CREATE_RFA && <NavLink to="/rfa/new"><FilePlus2 />Create</NavLink>}
       {user.CAN_APPROVE_RFA && <NavLink to="/approvals" aria-label={pendingLabel ? `For My Action, ${pendingLabel}` : undefined}><span className="mobile-icon-wrap"><ShieldCheck /><CountBubble count={pending} className="mobile-count" /></span>Action</NavLink>}
       {/* Admin pages share one button so every item fits on a phone */}
-      {user.IS_ADMIN && <button type="button" className={`mobile-admin-toggle${pathname.startsWith('/admin') ? ' active' : ''}`} aria-expanded={adminMenuOpen} aria-controls="mobile-admin-menu" onClick={() => setAdminMenuOpen((open) => !open)}><Settings2 />Admin</button>}
+      {canViewExpenses && <button type="button" className={`mobile-admin-toggle${pathname.startsWith('/admin') ? ' active' : ''}`} aria-expanded={adminMenuOpen} aria-controls="mobile-admin-menu" onClick={() => setAdminMenuOpen((open) => !open)}>{user.IS_ADMIN ? <><Settings2 />Admin</> : <><BarChart3 />Reports</>}</button>}
     </nav>
-    {user.IS_ADMIN && adminMenuOpen && <>
+    {canViewExpenses && adminMenuOpen && <>
       <button type="button" className="mobile-admin-backdrop" aria-label="Close menu" onClick={() => setAdminMenuOpen(false)} />
       <div id="mobile-admin-menu" className="mobile-admin-menu" role="menu">
-        <NavLink to="/admin" end role="menuitem"><Settings2 />Administration</NavLink>
+        {user.IS_ADMIN && <NavLink to="/admin" end role="menuitem"><Settings2 />Administration</NavLink>}
         <NavLink to="/admin/expense-monitoring" role="menuitem"><Wallet />Expense Monitoring</NavLink>
         <NavLink to="/admin/expense-reports" role="menuitem"><BarChart3 />Expense Reports</NavLink>
       </div>

@@ -1,5 +1,5 @@
 import { audit } from './audit';
-import { requireCapability } from './auth';
+import { requireCapability, requireExpenseViewer } from './auth';
 import { centavosToPhp, parseCentavos, toBoolean } from './core';
 import { all, findBy, insert, newId, nowIso, resetPerRequestCache, updateBy } from './store';
 import { currentSchoolYear, rfasWithArchives, schoolYearLabel, schoolYearOf } from './archive';
@@ -343,7 +343,7 @@ export function aggregateDepartmentExpenses(rfas: RfaRecord[], filters: ExpenseM
 }
 
 export function expenseMonitoringReport(user: SessionUser, payload: Record<string, unknown> = {}): Record<string, unknown> {
-  requireCapability(user, 'IS_ADMIN');
+  requireExpenseViewer(user);
   const filters = normalizeExpenseMonitoringFilters(payload);
   const departments = all<DepartmentRecord>('DEPARTMENTS').filter((item) => toBoolean(item.ACTIVE));
   const { deptRows, detailRows, totals } = aggregateDepartmentExpenses(rfasWithArchives(filters.fiscalYear), filters);

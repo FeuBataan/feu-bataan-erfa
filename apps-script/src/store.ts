@@ -87,6 +87,14 @@ function getSheet(name: keyof typeof SHEETS): GoogleAppsScript.Spreadsheet.Sheet
   return sheet;
 }
 
+/** Writes any header cells a sheet is missing (columns added in a newer version), keeping data as is. */
+export function ensureHeaders(name: keyof typeof SHEETS): void {
+  const sheet = getSheet(name);
+  const headers = [...SHEETS[name]] as string[];
+  const current = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+  headers.forEach((header, index) => { if (!current[index]) sheet.getRange(1, index + 1).setValue(header); });
+}
+
 export function setupSchema(): { spreadsheetId: string; spreadsheetUrl: string; sheets: string[]; attachmentFolderId: string } {
   const db = getDatabase();
   Object.entries(SHEETS).forEach(([name, headers]) => {

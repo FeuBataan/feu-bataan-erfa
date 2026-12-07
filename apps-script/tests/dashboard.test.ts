@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { dashboardHome } from '../src/dashboard';
+import { canViewExpenses } from '../src/auth';
 import { expenseMonitoringReport } from '../src/budget';
 import { dashboardRfas } from '../src/workflow';
 import type { SessionUser } from '../src/types';
@@ -18,5 +19,13 @@ describe('targeted dashboard consolidation', () => {
     expect(dashboardHome({ IS_ADMIN: true } as SessionUser).budget).toEqual({ totals: {} });
     vi.mocked(expenseMonitoringReport).mockImplementation(() => { throw new Error('unavailable'); });
     expect(dashboardHome({ IS_ADMIN: true } as SessionUser).expenseMonitoring).toBeNull();
+  });
+  it('shows the expense summary to a non-admin the administrator allowed to view expense reports', () => {
+    vi.mocked(expenseMonitoringReport).mockReturnValue({ totals: {} });
+    expect(dashboardHome({ IS_ADMIN: false, CAN_VIEW_EXPENSES: true } as SessionUser).expenseMonitoring).toEqual({ totals: {} });
+    expect(canViewExpenses({ IS_ADMIN: false, CAN_VIEW_EXPENSES: true } as SessionUser)).toBe(true);
+    expect(canViewExpenses({ IS_ADMIN: true } as SessionUser)).toBe(true);
+    expect(canViewExpenses({ IS_ADMIN: false, CAN_VIEW_EXPENSES: false } as SessionUser)).toBe(false);
+    expect(canViewExpenses({ IS_ADMIN: false } as SessionUser)).toBe(false);
   });
 });

@@ -55,7 +55,7 @@ export function DashboardPage() {
       .catch((e: Error) => { if (!cancelled) setError(e.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [user?.CAN_APPROVE_RFA, user?.IS_ADMIN]);
+  }, [user?.CAN_APPROVE_RFA, user?.IS_ADMIN, user?.CAN_VIEW_EXPENSES]);
 
   const counts = useMemo(() => ({
     draft: rfas.filter((r) => (r.STATUS ?? '') === 'DRAFT').length,
@@ -82,7 +82,7 @@ export function DashboardPage() {
       <Metric tone="navy" icon={<ShieldCheck />} label="Closed" value={counts.closed} />
     </section>
 
-    {user?.IS_ADMIN && expenses && <section className="panel budget-dashboard">
+    {(user?.IS_ADMIN || user?.CAN_VIEW_EXPENSES) && expenses && <section className="panel budget-dashboard">
       <header className="panel-header"><div><span className="eyebrow orange">EXPENSE MONITORING</span><h2>{schoolYearLabel(currentSchoolYear())} · current school year</h2></div><Link to="/admin/expense-monitoring">Expense monitoring <ArrowRight size={14} /></Link></header>
       <div className="metric-grid"><MetricValue label="Total OPEX" value={money(expenses.totals.totalOpex)} /><MetricValue label="Total CAPEX" value={money(expenses.totals.totalCapex)} /><MetricValue label="Combined Total" value={money(expenses.totals.total)} /><MetricValue label="RFAs" value={String(expenses.totals.rfaCount)} /></div>
       {(expenses.deptRows?.length ?? 0) > 0 && <p className="muted">{expenses.deptRows.slice(0, 4).map((row) => `${row.departmentName}: ${money(row.total)} (${row.rfaCount} RFAs)`).join(' · ')}</p>}
