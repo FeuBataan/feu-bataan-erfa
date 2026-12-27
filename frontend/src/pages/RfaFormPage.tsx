@@ -41,6 +41,9 @@ const fixedV2Marker = 'RFA_FIXED_V2';
 const ONE_GO_MAX_BYTES = 20 * 1000 * 1000;
 
 type FixedRoutePreview = {
+  policyBased?: boolean;
+  consultationRequired?: boolean;
+  requestingDepartments?: Department[];
   assignments?: Record<string, EligibleApprover[]>;
   heads?: Array<{ departmentId: string; departmentName: string; headName: string; headCount?: number; heads?: Array<{ userId: string; fullName: string }> }>;
   departments?: Department[];
@@ -71,12 +74,14 @@ export function RfaFormPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [deptSearch, setDeptSearch] = useState('');
   const [fixedRoute, setFixedRoute] = useState<FixedRoutePreview | null>(null);
+  const [requestingDepartmentId, setRequestingDepartmentId] = useState('');
 
   useEffect(() => {
     if (!id) return;
     void api<RfaDetail>('rfa.detail', { rfaId: id }).then(({ rfa, permissions, approvals, notedByNotApplicable, financial }) => {
       if (!permissions.canEdit) throw new Error('This RFA is not editable.');
       setExisting(rfa);
+      setRequestingDepartmentId(rfa.DEPARTMENT_ID);
       const requested = rfa.REQUESTED_AMOUNT ? String(rfa.REQUESTED_AMOUNT / 100) : (rfa.BUDGET_ALLOCATION ? String(rfa.BUDGET_ALLOCATION) : '');
       const involvedIds = (rfa.INVOLVED_DEPARTMENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
       if (!involvedIds.length && rfa.INVOLVED_DEPARTMENT_ID) involvedIds.push(rfa.INVOLVED_DEPARTMENT_ID);
@@ -110,9 +115,19 @@ export function RfaFormPage() {
     }
     let cancelled = false;
     void api<Department[]>('rfa.departments').then((available) => { if (!cancelled) setDepartments(Array.isArray(available) ? available : []); }).catch(() => { if (!cancelled) setDepartments([]); });
-    void api<FixedRoutePreview>('rfa.fixedRoute').then((preview) => { if (!cancelled) setFixedRoute(preview); }).catch(() => { if (!cancelled) setFixedRoute(null); });
     return () => { cancelled = true; };
   }, [usesLegacyWorkflow]);
+
+  useEffect(() => {
+    if (usesLegacyWorkflow) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void api<FixedRoutePreview>('rfa.fixedRoute', { requestingDepartmentId: requestingDepartmentId || user?.DEPARTMENT_ID, requestedAmount: form.requestedAmount || '0' })
+        .then(preview => { if (!cancelled) setFixedRoute(preview); })
+        .catch(() => { if (!cancelled) setFixedRoute(null); });
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [usesLegacyWorkflow, requestingDepartmentId, form.requestedAmount, user?.DEPARTMENT_ID]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -142,6 +157,7 @@ export function RfaFormPage() {
         ? { ...form, budgetAllocation: Number(form.budgetAllocation || 0), approvalAssignments: assignments, notedByNotApplicable: notedByNa, involvedDepartmentIds: form.involvedDepartmentIds, involvedDepartmentId: form.involvedDepartmentIds[0] || '', hasInvolvedDepartment: form.involvedDepartmentIds.length > 0 }
         : {
             requestTitle: form.requestTitle, purpose: form.purpose, budgetAllocation: requestedNumber,
+            requestingDepartmentId: requestingDepartmentId || user?.DEPARTMENT_ID,
             targetDate: form.targetDate, justification: form.justification,
             fiscalYear: form.fiscalYear, requestedAmount: form.requestedAmount,
             expenseClassification: form.expenseClassification || existing?.EXPENSE_CLASSIFICATION || 'OPEX',
@@ -193,7 +209,7 @@ export function RfaFormPage() {
 
   if (loading) return <Spinner label="Loading RFA" />;
 
-  const requestingDeptId = (user as unknown as { DEPARTMENT_ID?: string } | undefined)?.DEPARTMENT_ID;
+  const requestingDeptId = requestingDepartmentId || user?.DEPARTMENT_ID;
   const dedupedDepartments = (() => {
     const seen = new Map<string, Department>();
     for (const d of departments) {
@@ -240,7 +256,9 @@ export function RfaFormPage() {
         </div>
         <div className="form-grid identity">
           <ReadOnly label="Date Filed" value={existing?.DATE_FILED ?? new Date().toISOString().slice(0,10)} />
-          <ReadOnly label="Requesting Department" value={user?.DEPARTMENT_NAME ?? ''} />
+          {fixedRoute?.policyBased && (fixedRoute.requestingDepartments?.length || 0) > 1
+            ? <label className="field"><span>Requesting Department</span><select disabled={Boolean(existing)} value={requestingDeptId} onChange={e => setRequestingDepartmentId(e.target.value)}>{fixedRoute.requestingDepartments?.map(d => <option key={d.DEPARTMENT_ID} value={d.DEPARTMENT_ID}>{d.DEPARTMENT_NAME}</option>)}</select></label>
+            : <ReadOnly label="Requesting Department" value={existing?.DEPARTMENT_NAME || user?.DEPARTMENT_NAME || ''} />}
           <ReadOnly label="Requested By" value={user?.FULL_NAME ?? ''} />
           <ReadOnly label="Position" value={user?.POSITION ?? 'Not configured'} />
         </div>
@@ -308,7 +326,7 @@ export function RfaFormPage() {
           <span>04</span>
           <div><h2>Approval options</h2><p>Select applicable optional approvers and involved departments. Mandatory approvers cannot be removed.</p></div>
         </div>
-        {!usesLegacyWorkflow ? <>
+        {fixedRoute?.policyBased ? <p className="muted">Budget reviewers and approvers are assigned from the imported UNC approval matrix. Up to PHP 30,000, the designated officer approves. Above PHP 30,000, the designated officer recommends where listed and the Executive Director approves. Above PHP 100,000, final approval requires confirmation of consultation with both the CFO and the President.</p> : !usesLegacyWorkflow ? <>
           {fixedRoute?.mustPickRecommender ? <label className="field">
             <span>Recommending Approver <b>*</b></span>
             <select value={form.recommendingAlternateUserId} onChange={(e) => set('recommendingAlternateUserId', e.target.value)}>
@@ -369,14 +387,15 @@ export function RfaFormPage() {
         </div>
         <div className="route-names">
           <RouteStage title="Prepared By" names={[existing?.REQUESTED_BY || user?.FULL_NAME || 'Requester']} note={existing?.POSITION || user?.POSITION || ''} />
+          {fixedRoute?.policyBased && <RouteStage title="Budget Review / Noting" names={reviewedPreviewNames} />}
           <RouteStage title="Recommending Approval" names={fixedRoute?.mustPickRecommender
             ? (fixedRoute.alternateCandidates ?? []).filter((p) => p.USER_ID === form.recommendingAlternateUserId).map((p) => p.FULL_NAME)
             : (fixedRoute?.assignments?.RECOMMENDING_APPROVAL ?? []).map((p) => p.FULL_NAME)} />
-          <RouteStage title="Reviewed and Noted By" names={reviewedPreviewNames} />
+          {!fixedRoute?.policyBased && <RouteStage title="Reviewed and Noted By" names={reviewedPreviewNames} />}
           <RouteStage title="Approved By" names={(fixedRoute?.assignments?.APPROVED_BY ?? []).map((p) => p.FULL_NAME)} />
         </div>
         {form.involvedDepartmentIds.length > 0 && <p className="muted">Involved heads added to Reviewed and Noted By: {selectedInvolvedHeads.map((h) => displayName(h.name)).join(' · ')}</p>}
-        <p className="muted">{isAcademic ? 'Academic: VP Academic required. ' : ''}{needsPresident ? `President required (≥ ${money(threshold)}). ` : 'President not required below threshold. '}{fixedRoute ? '' : 'Loading route…'}</p>
+        <p className="muted">{fixedRoute?.policyBased ? (fixedRoute.consultationRequired ? 'The Executive Director must consult both the CFO and the President before final approval.' : 'Routing follows the imported department and amount limits.') : <>{isAcademic ? 'Academic: VP Academic required. ' : ''}{needsPresident ? `President required (≥ ${money(threshold)}). ` : 'President not required below threshold. '}{fixedRoute ? '' : 'Loading route…'}</>}</p>
       </section>}
 
       {usesLegacyWorkflow && <section className="form-card approval-assignment-card">

@@ -3,6 +3,8 @@ import { normalizeEmail, toBoolean } from './core';
 import { requireCapability } from './auth';
 import { all, insert, newId, nowIso, updateBy } from './store';
 import type { DepartmentRecord, SessionUser, SheetRecord, UserRecord } from './types';
+import { saveApprovalPolicy } from './approvalPolicy';
+import { inviteImportedUsers } from './invitations';
 
 function emailIsValid(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -43,7 +45,7 @@ export function importUsersFromList(actor: SessionUser, payload: Record<string, 
   const departmentsIn = Array.isArray(payload.departments) ? payload.departments as ImportDepartmentInput[] : [];
   const usersIn = Array.isArray(payload.users) ? payload.users as ImportUserInput[] : [];
   const headsIn = Array.isArray(payload.heads) ? payload.heads as ImportHeadInput[] : [];
-  if (!departmentsIn.length && !usersIn.length) throw new Error('Import payload must contain departments or users.');
+  if (!departmentsIn.length && !usersIn.length && !payload.approvalPolicy && !Array.isArray(payload.inviteImportedEmails)) throw new Error('Import payload must contain departments or users.');
 
   const deptByCode = new Map<string, DepartmentRecord>();
   const deptByName = new Map<string, DepartmentRecord>();
@@ -163,8 +165,11 @@ export function importUsersFromList(actor: SessionUser, payload: Record<string, 
   audit('USERS_IMPORTED', actor, '', '', '', `departments=${createdDepartments.length} users=${createdUsers.length} updated=${updatedUsers.length} heads=${createdHeads.length}`, {
     createdDepartments, createdUsers, updatedUsers, createdHeads, skippedUsers, skippedHeads
   } as unknown as Record<string, unknown>);
+  const policy = payload.approvalPolicy ? saveApprovalPolicy(payload.approvalPolicy) : undefined;
+  if (policy) audit('DEPARTMENT_APPROVAL_POLICY_IMPORTED', actor, '', '', '', `${policy.routes.length} department routes`, { departments: policy.routes.map(r => r.departmentId) });
+  const invitations = Array.isArray(payload.inviteImportedEmails) ? inviteImportedUsers(actor, payload.inviteImportedEmails) : undefined;
   return {
-    createdDepartments, skippedDepartments, createdUsers, updatedUsers, skippedUsers, createdHeads, skippedHeads,
-    summary: `Departments created ${createdDepartments.length} (skipped ${skippedDepartments.length}); Users created ${createdUsers.length} updated ${updatedUsers.length} (skipped ${skippedUsers.length}); Heads created ${createdHeads.length} (skipped ${skippedHeads.length})`
+    createdDepartments, skippedDepartments, createdUsers, updatedUsers, skippedUsers, createdHeads, skippedHeads, policy, invitations,
+    summary: `Departments created ${createdDepartments.length} (skipped ${skippedDepartments.length}); Users created ${createdUsers.length} updated ${updatedUsers.length} (skipped ${skippedUsers.length}); Heads created ${createdHeads.length} (skipped ${skippedHeads.length})${policy ? `; Approval routes imported ${policy.routes.length}` : ''}${invitations ? `; Invitations sent ${invitations.sent.length}, skipped ${invitations.skipped.length}, failed ${invitations.failed.length}` : ''}`
   };
 }

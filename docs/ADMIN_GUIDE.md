@@ -17,6 +17,16 @@ Requester and approver are not exclusive roles. The server rejects a requester w
 Deactivate obsolete users, departments, or matrix routes instead of deleting spreadsheet rows. Historical RFAs continue to show the identities copied at the time of action.
 
 The **System Logs** tab shows recent audit events and notification delivery results. `FAILED` contains the delivery error (Outlook, then Google if both failed); `PENDING` indicates email was disabled in settings. Correct the cause before manually retriggering a workflow event—do not edit a notification record to claim delivery.
+
+## Imported department approval policy
+
+The JSON setup import also accepts an `approvalPolicy` object containing `executiveEmail`, `allRfasViewerEmails`, and `routes`. Each route identifies an active `departmentName` (or `departmentId`) and supplies email arrays for `requestors`, `budgetReviewNoting`, `finalUpTo30000`, `recommendingOver30000`, and `finalOver30000`. Import users first so every referenced identity exists. The policy is validated before replacing the `DEPARTMENT_APPROVAL_POLICY_V1` setting. View the imported routes under **Administration → Approval Matrix**.
+
+For new RFAs, finance reviewers act first. At PHP 30,000 or less, the designated officer approves. Above PHP 30,000, the listed recommending officer acts before the Executive Director. Above PHP 100,000, the final approver must attest to consulting both the CFO and the President; that attestation is recorded with the approval. Self-approval is blocked, and a designated officer's own request goes to the Executive Director. The Executive Director's own request is blocked until an independent authorized route is arranged. Existing RFAs keep their original workflow version.
+
+Users listed as requestors for several departments can select among those departments when creating an RFA. The server validates that selection. All-RFA viewing follows `allRfasViewerEmails`, with existing administrators retaining access. This does not grant administrator privileges or change expense-report permissions.
+
+To send welcome messages, import a payload with `inviteImportedEmails` listing only the intended new accounts. Each recipient must appear in a recorded import's `createdUsers` audit data. Successful invitations are logged as `USER_INVITATION` / `SENT` in **System Logs** and will not be resent on retry. A `SENDING` record means the outcome is uncertain: reconcile it with the mailbox before retrying. Invitations use the configured `FRONTEND_URL` and existing mail delivery settings.
 # Budget management
 
 Administrators can configure department budgets, over-budget policy, and expense categories under **Budget Management**, and filter/export financial RFAs from **Expense Reports**. Budget changes must use a reasoned adjustment rather than overwriting history. See [Budget Management](BUDGET_MANAGEMENT.md).

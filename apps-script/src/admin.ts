@@ -5,6 +5,7 @@ import { all, allTail, ensureHeaders, findBy, getDatabase, getSetting, insert, n
 import type { ApprovalStep, DepartmentHeadRecord, DepartmentRecord, MatrixRecord, RfaRecord, SessionUser, SheetRecord, UserRecord } from './types';
 import { APPROVAL_STEPS, SHEETS } from './constants';
 import { loadRoles, rememberFormerHolders, saveRoles } from './roles';
+import { loadApprovalPolicy } from './approvalPolicy';
 
 function required(value: unknown, label: string): string {
   const clean = String(value ?? '').trim();
@@ -20,7 +21,9 @@ export function adminData(user: SessionUser): Record<string, unknown> {
   return {
     users: all<UserRecord>('USERS'), departments: all<DepartmentRecord>('DEPARTMENTS'), matrix: all<MatrixRecord>('APPROVAL_MATRIX'), heads,
     roles: loadRoles(),
+    approvalPolicy: loadApprovalPolicy(),
     settings: {
+      frontendUrl: getSetting('FRONTEND_URL'),
       presidentThresholdPhp: getSetting('PRESIDENT_THRESHOLD_PHP') || '50000',
       reviewedMandatoryUserId: getSetting('REVIEWED_MANDATORY_USER_ID') || '',
       approvedMandatoryUserIds: getSetting('APPROVED_MANDATORY_USER_IDS') || '',

@@ -76,6 +76,13 @@ export function AdminPage() {
         <ApprovalSettingsPanel data={data} onSaved={() => { setSuccess('Approval settings saved.'); load(); }} onError={setError} />
       </>}
       {tab === 'matrix' && <>
+        {data.approvalPolicy && <section className="form-card">
+          <h3>Imported UNC Approval Matrix</h3>
+          <p>Budget review occurs first. Up to PHP 30,000, the designated officer gives final approval. Above PHP 30,000, the listed officer recommends and the Executive Director approves. Above PHP 100,000, the Executive Director must confirm consultation with both the CFO and the President. Self-approval is blocked.</p>
+          <div className="table-wrap"><table><thead><tr><th>Department</th><th>Budget review / noting</th><th>Final up to PHP 30,000</th><th>Recommending over PHP 30,000</th><th>Final over PHP 30,000</th></tr></thead><tbody>{data.approvalPolicy.routes.map(route => <tr key={route.departmentId}><td>{data.departments.find(d => d.DEPARTMENT_ID === route.departmentId)?.DEPARTMENT_NAME}</td><td>{route.budgetReviewNoting.join(', ')}</td><td>{route.finalUpTo30000.join(', ')}</td><td>{route.recommendingOver30000.join(', ') || 'None'}</td><td>{route.finalOver30000.join(', ')}</td></tr>)}</tbody></table></div>
+          <p className="muted">The imported matrix governs new RFAs. The legacy settings below apply to older workflow versions.</p>
+          <p className="muted">Invitation links use {data.settings?.frontendUrl || 'the configured frontend URL'}.</p>
+        </section>}
         <MatrixTable matrix={data.matrix} users={data.users} departments={data.departments} edit={setEditing} onChanged={(message) => { setSuccess(message); load(); }} onError={setError} />
         <ApprovalSettingsPanel data={data} onSaved={() => { setSuccess('Approval settings saved.'); load(); }} onError={setError} />
       </>}

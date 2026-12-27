@@ -13,6 +13,7 @@ export type Decision = {
   label: string; // RFA number, or the title for an unnumbered RFA
   action: DecisionAction;
   remarks: string;
+  consultationConfirmed?: boolean;
   state: 'saving' | 'done' | 'failed';
   error?: string;
   finishedAt?: number;
@@ -28,9 +29,9 @@ function put(next: Decision) {
 }
 
 /** Start saving a decision; resolves when the server has recorded it (rejects if it failed). */
-export function startDecision(rfaId: string, label: string, action: DecisionAction, remarks: string): Promise<void> {
-  put({ rfaId, label, action, remarks, state: 'saving' });
-  return api(`rfa.${action}`, { rfaId, remarks }).then(
+export function startDecision(rfaId: string, label: string, action: DecisionAction, remarks: string, consultationConfirmed = false): Promise<void> {
+  put({ rfaId, label, action, remarks, consultationConfirmed, state: 'saving' });
+  return api(`rfa.${action}`, { rfaId, remarks, ...(consultationConfirmed ? { consultationConfirmed: true } : {}) }).then(
     () => { put({ rfaId, label, action, remarks, state: 'done', finishedAt: Date.now() }); },
     (caught: unknown) => {
       put({ rfaId, label, action, remarks, state: 'failed', error: caught instanceof Error ? caught.message : 'The decision could not be saved.', finishedAt: Date.now() });

@@ -39,7 +39,7 @@ function dispatchRequest(request: ApiRequest): unknown {
     case 'rfa.archives': return archiveYears();
     case 'rfa.eligibleApprovers': return eligibleApprovers(user);
     case 'rfa.departments': return listDepartments(user);
-    case 'rfa.fixedRoute': return fixedRoutePreview(user);
+    case 'rfa.fixedRoute': return fixedRoutePreview(user, payload);
     case 'budget.context': return requesterBudgetContext(user, payload.fiscalYear);
     case 'expense.monitoring': return expenseMonitoringReport(user, payload);
     case 'admin.audit': return adminAudit(user, payload);
@@ -48,7 +48,7 @@ function dispatchRequest(request: ApiRequest): unknown {
     case 'rfa.save': return withLock(() => saveRfaInOneGo(user, payload));
     case 'rfa.submit': return withLock(() => submitRfa(user, String(payload.rfaId ?? ''), false));
     case 'rfa.resubmit': return withLock(() => submitRfa(user, String(payload.rfaId ?? ''), true));
-    case 'rfa.approve': return withLock(() => decideRfa(user, String(payload.rfaId ?? ''), 'APPROVED', String(payload.remarks ?? '')));
+    case 'rfa.approve': return withLock(() => decideRfa(user, String(payload.rfaId ?? ''), 'APPROVED', String(payload.remarks ?? ''), payload.consultationConfirmed === true));
     case 'rfa.return': return withLock(() => decideRfa(user, String(payload.rfaId ?? ''), 'RETURNED', String(payload.remarks ?? '')));
     case 'rfa.disapprove': return withLock(() => decideRfa(user, String(payload.rfaId ?? ''), 'DISAPPROVED', String(payload.remarks ?? '')));
     case 'rfa.implementation': return withLock(() => transitionCloseout(user, String(payload.rfaId ?? ''), 'IMPLEMENTATION'));

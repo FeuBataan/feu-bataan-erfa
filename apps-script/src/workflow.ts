@@ -8,6 +8,7 @@ import { notify } from './notifications';
 import { activeRoles, emailOrderFor, hasAllRfasRole, isReplacedOfficial, resolveRole, type ApprovalRole, type RoleStage } from './roles';
 import { all, clearPendingRfaAssignments, findBy, getAssignmentsBySection, getSetting, insert, newId, nowIso, saveRfaSectionAssignments, setSetting, updateBy } from './store';
 import type { ApprovalSection, DepartmentHeadRecord, DepartmentRecord, EligibleApprover, MatrixRecord, RfaRecord, RfaSectionAssignments, SessionUser, SheetRecord, UserRecord } from './types';
+import { loadApprovalPolicy, policyRoute, requestingDepartmentIds, POLICY_MARKER, POLICY_SECTIONS } from './approvalPolicy';
 
 function businessError(message: string, code = 'INVALID_OPERATION'): never {
   const error = new Error(message) as Error & { code?: string };
@@ -16,7 +17,7 @@ function businessError(message: string, code = 'INVALID_OPERATION'): never {
 }
 
 function isAssignmentWorkflow(rfa: RfaRecord): boolean {
-  return rfa.CURRENT_MATRIX_ID === ASSIGNMENT_WORKFLOW_MARKER || rfa.CURRENT_MATRIX_ID === FIXED_WORKFLOW_MARKER || rfa.CURRENT_MATRIX_ID === OFFICIAL_WORKFLOW_MARKER;
+  return rfa.CURRENT_MATRIX_ID === POLICY_MARKER || rfa.CURRENT_MATRIX_ID === ASSIGNMENT_WORKFLOW_MARKER || rfa.CURRENT_MATRIX_ID === FIXED_WORKFLOW_MARKER || rfa.CURRENT_MATRIX_ID === OFFICIAL_WORKFLOW_MARKER;
 }
 
 function isFixedWorkflow(rfa: RfaRecord): boolean {
@@ -24,7 +25,7 @@ function isFixedWorkflow(rfa: RfaRecord): boolean {
 }
 
 function isOfficialWorkflow(rfa: RfaRecord): boolean {
-  return rfa.CURRENT_MATRIX_ID === OFFICIAL_WORKFLOW_MARKER;
+  return rfa.CURRENT_MATRIX_ID === OFFICIAL_WORKFLOW_MARKER || rfa.CURRENT_MATRIX_ID === POLICY_MARKER;
 }
 
 function isLegacyAssignmentWorkflow(rfa: RfaRecord): boolean {
@@ -32,6 +33,7 @@ function isLegacyAssignmentWorkflow(rfa: RfaRecord): boolean {
 }
 
 function sectionsForRfa(rfa: RfaRecord): readonly ApprovalSection[] {
+  if (rfa.CURRENT_MATRIX_ID === POLICY_MARKER) return POLICY_SECTIONS;
   if (isLegacyAssignmentWorkflow(rfa)) return LEGACY_APPROVAL_SECTIONS;
   if (isFixedWorkflow(rfa)) return V2_APPROVAL_SECTIONS;
   if (isOfficialWorkflow(rfa)) return APPROVAL_SECTIONS;
@@ -39,6 +41,7 @@ function sectionsForRfa(rfa: RfaRecord): readonly ApprovalSection[] {
 }
 
 function markerFor(rfa: RfaRecord): string {
+  if (rfa.CURRENT_MATRIX_ID === POLICY_MARKER) return POLICY_MARKER;
   if (isOfficialWorkflow(rfa)) return OFFICIAL_WORKFLOW_MARKER;
   if (isFixedWorkflow(rfa)) return FIXED_WORKFLOW_MARKER;
   return ASSIGNMENT_WORKFLOW_MARKER;
@@ -139,6 +142,8 @@ const APPROVED_STATUSES = ['APPROVED', 'IMPLEMENTATION', 'CLOSED'];
  */
 export function allRfasScope(user: SessionUser): 'all' | 'approved' | 'none' {
   if (toBoolean(user.IS_ADMIN)) return 'all';
+  const importedPolicy = loadApprovalPolicy();
+  if (importedPolicy) return importedPolicy.allRfasViewerEmails.includes(normalizeEmail(user.EMAIL)) ? 'all' : 'none';
   const person = { id: user.USER_ID, name: String(user.FULL_NAME || ''), email: user.EMAIL };
   if (hasAllRfasRole(person)) return 'all';
   const procurementId = String(getSetting('PROCUREMENT_USER_ID') || '').trim();
@@ -530,8 +535,29 @@ function resolveOfficialAssignments(
   requestedAmountCents: number,
   requesterEmail: string,
   requesterUserId: string,
-  strict: boolean
+  strict: boolean,
+  useImportedPolicy = true
 ): { assignments: RfaSectionAssignments; involvedDepartmentNames: string[]; alternateName: string } {
+  const importedPolicy = useImportedPolicy ? loadApprovalPolicy() : null;
+  if (importedPolicy) {
+    const route = policyRoute(importedPolicy, departmentId, requestedAmountCents, requesterEmail);
+    const users = all<UserRecord>('USERS');
+    const departments = all<DepartmentRecord>('DEPARTMENTS');
+    const departmentNames = new Map(departments.map(d => [d.DEPARTMENT_ID, d.DEPARTMENT_NAME]));
+    const assignments = emptyAssignments();
+    for (const section of POLICY_SECTIONS) {
+      assignments[section] = route[section].flatMap(email => {
+        const candidate = users.find(u => normalizeEmail(u.EMAIL) === email);
+        if (!candidate || !isValidApprover(candidate, requesterEmail, requesterUserId)) {
+          if (strict) businessError(`The imported approver ${email} is missing, inactive, or cannot approve.`, 'CONFIGURATION_REQUIRED');
+          return [];
+        }
+        return [toEligible(candidate, departmentNames)];
+      });
+    }
+    if (strict && (!assignments.REVIEWED_AND_NOTED.length || !assignments.APPROVED_BY.length)) businessError('The imported policy needs budget reviewers and an independent final approver.', 'CONFIGURATION_REQUIRED');
+    return { assignments, involvedDepartmentNames: selections.involvedDepartmentIds.map(id => departmentNames.get(id) || ''), alternateName: '' };
+  }
   const requester = normalizeEmail(requesterEmail);
   const departments = all<DepartmentRecord>('DEPARTMENTS');
   const departmentMap = new Map(departments.map((d) => [d.DEPARTMENT_ID, d]));
@@ -715,7 +741,19 @@ export function listDepartments(user: SessionUser): DepartmentRecord[] {
   return Array.from(seen.values()).sort((a, b) => String(a.DEPARTMENT_NAME).localeCompare(String(b.DEPARTMENT_NAME)));
 }
 
-export function fixedRoutePreview(user: SessionUser): Record<string, unknown> {
+export function fixedRoutePreview(user: SessionUser, payload: Record<string, unknown> = {}): Record<string, unknown> {
+  const policy = loadApprovalPolicy();
+  if (policy) {
+    const ids = requestingDepartmentIds(user, policy);
+    const departmentId = String(payload.requestingDepartmentId || user.DEPARTMENT_ID || ids[0] || '');
+    if (!toBoolean(user.CAN_CREATE_RFA) || !ids.includes(departmentId)) businessError('You cannot request for this department.', 'FORBIDDEN');
+    const requestingDepartments = all<DepartmentRecord>('DEPARTMENTS').filter(d => ids.includes(d.DEPARTMENT_ID) && toBoolean(d.ACTIVE));
+    const amount = Number(payload.requestedAmount || 0);
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(Math.round(amount * 100))) businessError('Requested amount is invalid.');
+    const selections: OfficialSelections = { purchaseRequest: false, recommendingAlternateUserId: '', includePrincipal: false, includeProcurement: false, involvedDepartmentIds: [] };
+    const resolved = resolveOfficialAssignments(departmentId, selections, Math.round(amount * 100), user.EMAIL, user.USER_ID, false);
+    return { ...resolved, policyBased: true, consultationRequired: amount > 100000, requestingDepartments, requestingDepartment: requestingDepartments.find(d => d.DEPARTMENT_ID === departmentId), departments: all<DepartmentRecord>('DEPARTMENTS').filter(d => toBoolean(d.ACTIVE)), mustPickRecommender: false, isAcademic: false, isJhsOrShs: false };
+  }
   if (!toBoolean(user.CAN_CREATE_RFA) || !user.DEPARTMENT_ID) businessError('You do not have permission to view the approval route.', 'FORBIDDEN');
   const department = findBy<DepartmentRecord>('DEPARTMENTS', 'DEPARTMENT_ID', user.DEPARTMENT_ID);
   if (!department) businessError('Your configured department is missing or inactive.', 'CONFIGURATION_REQUIRED');
@@ -760,8 +798,9 @@ export function eligibleApprovers(user: SessionUser): Record<string, unknown> {
 
 export function createRfa(user: SessionUser, payload: Record<string, unknown>): RfaRecord {
   if (!toBoolean(user.CAN_CREATE_RFA)) businessError('You do not have permission to create an RFA.', 'FORBIDDEN');
-  if (!user.DEPARTMENT_ID) businessError('Your account does not have a department. Ask an administrator to update your profile.', 'CONFIGURATION_REQUIRED');
-  const department = findBy<DepartmentRecord>('DEPARTMENTS', 'DEPARTMENT_ID', user.DEPARTMENT_ID);
+  const departmentId = String(payload.requestingDepartmentId || user.DEPARTMENT_ID || '');
+  if (!requestingDepartmentIds(user).includes(departmentId)) businessError('Your account cannot request for this department.', 'FORBIDDEN');
+  const department = findBy<DepartmentRecord>('DEPARTMENTS', 'DEPARTMENT_ID', departmentId);
   if (!department || !toBoolean(department.ACTIVE)) businessError('Your configured department is missing or inactive.', 'CONFIGURATION_REQUIRED');
   const clean = validateRfaInput(payload, false);
   // Reject explicit legacy free selections for the official workflow — assignments are server-resolved.
@@ -784,7 +823,7 @@ export function createRfa(user: SessionUser, payload: Record<string, unknown>): 
     REQUESTED_BY: user.FULL_NAME, REQUESTER_EMAIL: normalizeEmail(user.EMAIL), POSITION: user.POSITION,
     REQUEST_TITLE: String(clean.requestTitle), PURPOSE: String(clean.purpose), BUDGET_ALLOCATION: Number(clean.budgetAllocation),
     TARGET_DATE: String(clean.targetDate), JUSTIFICATION: String(clean.justification), STATUS: 'DRAFT', CURRENT_STEP: '',
-    CURRENT_APPROVER_USER_ID: '', CURRENT_APPROVER_EMAIL: '', CURRENT_MATRIX_ID: OFFICIAL_WORKFLOW_MARKER, RESUME_MATRIX_ID: '',
+    CURRENT_APPROVER_USER_ID: '', CURRENT_APPROVER_EMAIL: '', CURRENT_MATRIX_ID: loadApprovalPolicy() ? POLICY_MARKER : OFFICIAL_WORKFLOW_MARKER, RESUME_MATRIX_ID: '',
     CREATED_AT: timestamp, UPDATED_AT: timestamp, SUBMITTED_AT: '', COMPLETED_AT: '', VERSION: 1, ...financial,
     EXPENSE_CLASSIFICATION: expenseClassification,
     INVOLVED_DEPARTMENT_ID: selections.involvedDepartmentIds[0] || '',
@@ -827,7 +866,7 @@ export function updateRfa(user: SessionUser, payload: Record<string, unknown>): 
       if (!isJhsOrShsDepartment(dept)) businessError('The JHS/SHS Principal is only available for Junior High School or Senior High School departments.', 'FORBIDDEN');
     }
     const financial = financialRfaFields(user, { ...payload, dateFiled: rfa.DATE_FILED || new Date(), isBudgetRequest: true, expenseClassification, involvedDepartmentId: selections.involvedDepartmentIds[0] || '', involvedDepartmentIds: selections.involvedDepartmentIds.join(',') }, false);
-    const resolved = resolveOfficialAssignments(rfa.DEPARTMENT_ID, selections, Number(financial.REQUESTED_AMOUNT), rfa.REQUESTER_EMAIL, user.USER_ID, false);
+    const resolved = resolveOfficialAssignments(rfa.DEPARTMENT_ID, selections, Number(financial.REQUESTED_AMOUNT), rfa.REQUESTER_EMAIL, user.USER_ID, false, rfa.CURRENT_MATRIX_ID === POLICY_MARKER);
     const updates = {
       REQUEST_TITLE: clean.requestTitle, PURPOSE: clean.purpose, BUDGET_ALLOCATION: clean.budgetAllocation,
       TARGET_DATE: clean.targetDate, JUSTIFICATION: clean.justification,
@@ -920,7 +959,7 @@ export function submitRfa(user: SessionUser, rfaId: string, resubmit = false): R
     const rejectedAssignments = approvalRows(rfa.RFA_ID).filter((row) => row.ACTION === 'RETURNED' || row.ACTION === 'DISAPPROVED');
     void rejectedAssignments;
     const selections = officialSelectionsFromRfa(rfa);
-    const resolved = resolveOfficialAssignments(rfa.DEPARTMENT_ID, selections, Number(rfa.REQUESTED_AMOUNT), rfa.REQUESTER_EMAIL, user.USER_ID, true);
+    const resolved = resolveOfficialAssignments(rfa.DEPARTMENT_ID, selections, Number(rfa.REQUESTED_AMOUNT), rfa.REQUESTER_EMAIL, user.USER_ID, true, rfa.CURRENT_MATRIX_ID === POLICY_MARKER);
     assignNumberOnSubmit(rfa);
     saveAssignments(rfa, resolved.assignments, APPROVAL_SECTIONS);
     audit('OPTIONAL_APPROVERS_RESOLVED', user, rfa.RFA_ID, '', '', JSON.stringify({ ...selections, isAcademic: isAcademicDepartment(findBy<DepartmentRecord>('DEPARTMENTS', 'DEPARTMENT_ID', rfa.DEPARTMENT_ID) as DepartmentRecord), thresholdPhp: getThresholdCents() / 100, amountPhp: Number(rfa.REQUESTED_AMOUNT) / 100, needsPresident: Number(rfa.REQUESTED_AMOUNT) >= getThresholdCents() }), {});
@@ -954,7 +993,7 @@ export function submitRfa(user: SessionUser, rfaId: string, resubmit = false): R
   return routeLegacy(submitted, user, resumeIndex);
 }
 
-export function decideRfa(user: SessionUser, rfaId: string, action: 'APPROVED' | 'RETURNED' | 'DISAPPROVED', remarks: string): RfaRecord {
+export function decideRfa(user: SessionUser, rfaId: string, action: 'APPROVED' | 'RETURNED' | 'DISAPPROVED', remarks: string, consultationConfirmed = false): RfaRecord {
   const rfa = getRfa(rfaId);
   if (!toBoolean(user.CAN_APPROVE_RFA)) businessError('You do not have approval permission.', 'FORBIDDEN');
   if (normalizeEmail(rfa.REQUESTER_EMAIL) === normalizeEmail(user.EMAIL)) businessError('You cannot approve, return, or disapprove your own RFA.', 'SELF_APPROVAL');
@@ -975,6 +1014,10 @@ export function decideRfa(user: SessionUser, rfaId: string, action: 'APPROVED' |
   if (notYetApprovedByTurn(rfa, user.USER_ID)) businessError('This RFA is not yet your turn: an earlier Approved By official must approve first. You will be emailed when it is.', 'FORBIDDEN');
   const emailTierBefore = isAssignmentWorkflow(rfa) && assignmentSection === 'APPROVED_BY' ? approvedByCurrentEmailTier(rfa).tier : -1;
   if (action !== 'APPROVED' && remarks.trim().length < 3) businessError('A reason is required for return or disapproval.');
+  if (action === 'APPROVED' && rfa.CURRENT_MATRIX_ID === POLICY_MARKER && rfa.CURRENT_STEP === 'APPROVED_BY' && Number(rfa.REQUESTED_AMOUNT) > 10_000_000) {
+    if (!consultationConfirmed) businessError('Confirm that you consulted both the CFO and the President before approving an RFA over PHP 100,000.');
+    remarks = `Confirmed consultation with both the CFO and the President. ${remarks}`.trim();
+  }
   appendApproval(rfa, rfa.CURRENT_STEP, user, action, remarks.trim());
   const previous = rfa.STATUS;
 
@@ -989,7 +1032,7 @@ export function decideRfa(user: SessionUser, rfaId: string, action: 'APPROVED' |
     return returned;
   }
   if (action === 'DISAPPROVED') {
-    const updates = { STATUS: 'DISAPPROVED', CURRENT_APPROVER_USER_ID: '', CURRENT_APPROVER_EMAIL: '', CURRENT_MATRIX_ID: '', COMPLETED_AT: nowIso(), UPDATED_AT: nowIso(), VERSION: Number(rfa.VERSION) + 1 };
+    const updates = { STATUS: 'DISAPPROVED', CURRENT_APPROVER_USER_ID: '', CURRENT_APPROVER_EMAIL: '', CURRENT_MATRIX_ID: rfa.CURRENT_MATRIX_ID === POLICY_MARKER ? POLICY_MARKER : '', COMPLETED_AT: nowIso(), UPDATED_AT: nowIso(), VERSION: Number(rfa.VERSION) + 1 };
     updateBy('RFA', 'RFA_ID', rfa.RFA_ID, updates);
     const disapproved = { ...rfa, ...updates } as RfaRecord;
     audit('DISAPPROVED', user, rfa.RFA_ID, previous, 'DISAPPROVED', remarks);

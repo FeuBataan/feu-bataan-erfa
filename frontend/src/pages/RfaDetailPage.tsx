@@ -39,6 +39,7 @@ export function RfaDetailPage() {
   const [loading, setLoading] = useState(true);
   const [dialog, setDialog] = useState<'approve'|'return'|'disapprove'|null>(null);
   const [remarks, setRemarks] = useState('');
+  const [consultationConfirmed, setConsultationConfirmed] = useState(false);
   const [working, setWorking] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [viewing, setViewing] = useState<Attachment | null>(null);
@@ -61,7 +62,7 @@ export function RfaDetailPage() {
     const action = dialog;
     const label = detail.rfa.RFA_NUMBER ? rfaNumberLabel(detail.rfa.RFA_NUMBER) : (detail.rfa.REQUEST_TITLE || 'the RFA');
     setDialog(null);
-    void startDecision(id, label, action, remarks).catch(() => undefined);
+    void startDecision(id, label, action, remarks, consultationConfirmed).catch(() => undefined);
     setRemarks('');
     navigate('/approvals');
   }
@@ -105,6 +106,8 @@ export function RfaDetailPage() {
   if (!detail) return <><ErrorNotice message={error || 'RFA was not found.'} /><button className="button secondary" onClick={() => navigate('/rfas')}>Back to My RFAs</button></>;
 
   const { rfa, approvals, attachments, audit, permissions, financial, notedByNotApplicable, approvedByOrder = {} } = detail;
+  const policyBased = rfa.CURRENT_MATRIX_ID === 'RFA_DEPARTMENT_POLICY_V1';
+  const needsConsultation = policyBased && rfa.CURRENT_STEP === 'APPROVED_BY' && Number(rfa.REQUESTED_AMOUNT) > 10_000_000;
   const deleteWord = rfa.RFA_NUMBER ? String(rfa.RFA_NUMBER) : 'DELETE';
   const approvedByWaitingMap = rfa.CURRENT_STEP === 'APPROVED_BY' ? approvedByWaiting(rfa, approvals, approvedByOrder) : new Map<string, string>();
   const isLegacyAssignment = rfa.CURRENT_MATRIX_ID === 'RFA_ASSIGNMENTS_V1';
@@ -115,7 +118,7 @@ export function RfaDetailPage() {
     ? ['PREPARED_BY', 'REVIEWED_BY', 'NOTED_BY', 'INVOLVED_DEPARTMENT_HEAD', 'APPROVED_BY']
     : standardSteps;
   const usesAssignmentWorkflow = isLegacyAssignment || approvals.some((approval) => approval.STEP === 'RECOMMENDING_APPROVAL' && rfa.CURRENT_MATRIX_ID === 'RFA_ASSIGNMENTS_V1');
-  const steps: ApprovalStep[] = isOfficialWorkflow ? officialSteps : isFixedWorkflow ? standardStepsWithInvolved : usesAssignmentWorkflow ? legacyAssignmentSteps : legacySteps;
+  const steps: ApprovalStep[] = policyBased ? ['PREPARED_BY', 'REVIEWED_AND_NOTED', 'RECOMMENDING_APPROVAL', 'APPROVED_BY'] : isOfficialWorkflow ? officialSteps : isFixedWorkflow ? standardStepsWithInvolved : usesAssignmentWorkflow ? legacyAssignmentSteps : legacySteps;
 
   return <>
     <div className="screen-only">
@@ -285,10 +288,11 @@ export function RfaDetailPage() {
           <span>Remarks {dialog !== 'approve' && <b>*</b>}</span>
           <textarea rows={4} value={remarks} onChange={(e) => setRemarks(e.target.value)} autoFocus />
         </label>
+        {dialog === 'approve' && needsConsultation && <label className="checkbox"><input type="checkbox" checked={consultationConfirmed} onChange={e => setConsultationConfirmed(e.target.checked)} />I confirm that I consulted both the CFO and the President before approving this RFA over PHP 100,000.</label>}
         <div className="dialog-actions">
           <button className="button ghost" onClick={() => setDialog(null)}>Cancel</button>
           <button className={`button ${dialog === 'disapprove' ? 'danger' : 'primary'}`}
-            disabled={working || (dialog !== 'approve' && remarks.trim().length < 3)}
+            disabled={working || (dialog !== 'approve' && remarks.trim().length < 3) || (dialog === 'approve' && needsConsultation && !consultationConfirmed)}
             onClick={decide}>
             {dialog === 'approve' ? 'Confirm Approval' : dialog === 'return' ? 'Return to Requester' : 'Confirm Disapproval'}
           </button>

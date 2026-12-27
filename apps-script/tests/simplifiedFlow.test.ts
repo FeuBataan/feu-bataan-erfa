@@ -3,6 +3,7 @@ import { commitApprovedFinancialRfa, expenseMonitoringReport, financialDetail, f
 import { loadRoles, rememberFormerHolders } from '../src/roles';
 import { allRfasScope, createRfa, decideRfa, detailRfa, fixedRoutePreview, listActedByMe, listAllRfas, listForApproval, listRfas, saveRfaInOneGo, submitRfa, transitionCloseout } from '../src/workflow';
 import type { BudgetTransactionRecord, DepartmentBudgetRecord, RfaRecord, SessionUser, SheetRecord } from '../src/types';
+import { saveApprovalPolicy, POLICY_MARKER } from '../src/approvalPolicy';
 
 const sheets = new Map<string, SheetRecord[]>();
 const settings = new Map<string, string>();
@@ -150,6 +151,84 @@ function commitments(rfaId: string) { return (sheets.get('BUDGET_TRANSACTIONS') 
 function userById(id: string): SessionUser {
   return (users.find((u) => String(u.USER_ID) === id) as unknown as SessionUser);
 }
+
+describe('Imported department approval policy', () => {
+  function install() {
+    saveApprovalPolicy({ executiveEmail: president().EMAIL, allRfasViewerEmails: [reviewer().EMAIL, procurement().EMAIL], routes: ['it', 'hr'].map(departmentId => ({ departmentId, requestors: [requesterFor('it').EMAIL], budgetReviewNoting: [reviewer().EMAIL, finance().EMAIL], finalUpTo30000: [userById('itHead').EMAIL], recommendingOver30000: [userById('itHead').EMAIL], finalOver30000: [president().EMAIL] })) });
+  }
+
+  it.each(['30000', '30000.01', '100000', '100000.01'])('enforces finance-first routing and amount boundaries for PHP %s', amount => {
+    install();
+    const req = requesterFor('it');
+    const rfa = createRfa(req, input({ requestedAmount: amount }));
+    expect(rfa.CURRENT_MATRIX_ID).toBe(POLICY_MARKER);
+    submitRfa(req, rfa.RFA_ID);
+    expect(step(rfa.RFA_ID)).toBe('REVIEWED_AND_NOTED');
+    expect(() => acted(rfa.RFA_ID, userById('itHead'))).toThrow('not assigned');
+    acted(rfa.RFA_ID, reviewer());
+    expect(step(rfa.RFA_ID)).toBe('REVIEWED_AND_NOTED');
+    acted(rfa.RFA_ID, finance());
+    if (Number(amount) > 30000) {
+      expect(step(rfa.RFA_ID)).toBe('RECOMMENDING_APPROVAL');
+      acted(rfa.RFA_ID, userById('itHead'));
+      expect(step(rfa.RFA_ID)).toBe('APPROVED_BY');
+      if (Number(amount) > 100000) expect(() => acted(rfa.RFA_ID, president())).toThrow('consulted both');
+      decideRfa(president(), rfa.RFA_ID, 'APPROVED', '', Number(amount) > 100000);
+    } else {
+      expect(step(rfa.RFA_ID)).toBe('APPROVED_BY');
+      acted(rfa.RFA_ID, userById('itHead'));
+    }
+    expect(status(rfa.RFA_ID)).toBe('APPROVED');
+    expect(rfaRow(rfa.RFA_ID).CURRENT_MATRIX_ID).toBe(POLICY_MARKER);
+  });
+
+  it('allows only registered requester departments and uses the selected department', () => {
+    install();
+    const req = requesterFor('it');
+    expect((fixedRoutePreview(req, { requestingDepartmentId: 'hr' }).requestingDepartment as SheetRecord).DEPARTMENT_ID).toBe('hr');
+    const rfa = createRfa(req, input({ requestingDepartmentId: 'hr' }));
+    expect(rfa.DEPARTMENT_ID).toBe('hr');
+    expect(() => createRfa(req, input({ requestingDepartmentId: 'acad' }))).toThrow('cannot request');
+  });
+
+  it('routes a designated officer own request to the ED and blocks ED self-approval', () => {
+    install();
+    const policy = JSON.parse(settings.get('DEPARTMENT_APPROVAL_POLICY_V1')!);
+    policy.routes[0].requestors.push(userById('itHead').EMAIL, president().EMAIL);
+    settings.set('DEPARTMENT_APPROVAL_POLICY_V1', JSON.stringify(policy));
+    const req = { ...userById('itHead'), CAN_CREATE_RFA: true };
+    const rfa = createRfa(req, input());
+    expect(assignmentsFor(rfa.RFA_ID, 'APPROVED_BY')).toEqual(['president']);
+    expect(() => createRfa({ ...president(), CAN_CREATE_RFA: true }, input({ requestedAmount: '40000' }))).toThrow('cannot approve their own');
+  });
+
+  it('gives all-RFA viewing to precisely the imported viewer list, preserving administrator access', () => {
+    install();
+    expect(allRfasScope(procurement())).toBe('all');
+    expect(allRfasScope(reviewer())).toBe('all');
+    expect(allRfasScope(finance())).toBe('none');
+    expect(allRfasScope(admin)).toBe('all');
+  });
+
+  it('keeps existing RFAs on their saved workflow when a policy is imported', () => {
+    const req = requesterFor('it');
+    const oldRfa = createRfa(req, input());
+    install();
+    submitRfa(req, oldRfa.RFA_ID);
+    expect(step(oldRfa.RFA_ID)).toBe('RECOMMENDING_APPROVAL');
+    expect(rfaRow(oldRfa.RFA_ID).CURRENT_MATRIX_ID).toBe('RFA_FIXED_V3');
+  });
+
+  it('rejects a policy with an inactive final approver without replacing the active policy', () => {
+    install();
+    const saved = settings.get('DEPARTMENT_APPROVAL_POLICY_V1');
+    const bad = JSON.parse(saved!);
+    const executive = sheets.get('USERS')!.find(u => u.USER_ID === 'president')!;
+    executive.ACTIVE = false;
+    expect(() => saveApprovalPolicy(bad)).toThrow('must be active');
+    expect(settings.get('DEPARTMENT_APPROVAL_POLICY_V1')).toBe(saved);
+  });
+});
 
 describe('Saving in one request', () => {
   it('creates and submits in one call and sends the RFA page back', () => {
