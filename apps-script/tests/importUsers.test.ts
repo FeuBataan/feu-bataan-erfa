@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { importUsersFromList } from '../src/importUsers';
+import { setSetting } from '../src/store';
 import type { SheetRecord } from '../src/types';
 
 const sheets = new Map<string, SheetRecord[]>();
@@ -9,7 +10,8 @@ vi.mock('../src/store', () => ({
   insert: vi.fn((name: string, row: SheetRecord) => { sheets.set(name, [...(sheets.get(name) || []), row]); }),
   updateBy: vi.fn((name: string, key: string, value: string, update: SheetRecord) => { const row = sheets.get(name)?.find((item) => String(item[key]) === value); if (row) Object.assign(row, update); }),
   newId: vi.fn((prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 8)}`),
-  nowIso: vi.fn(() => '2026-09-30T00:00:00Z')
+  nowIso: vi.fn(() => '2026-09-30T00:00:00Z'),
+  setSetting: vi.fn()
 }));
 vi.mock('../src/audit', () => ({ audit: vi.fn() }));
 vi.mock('../src/auth', () => ({ requireCapability: vi.fn() }));
@@ -25,6 +27,14 @@ beforeEach(() => {
 });
 
 describe('importUsersFromList', () => {
+  it('sets the public frontend URL for invitation links and rejects unsafe URL shapes before writes', () => {
+    importUsersFromList(admin, { frontendUrl: 'https://erfa.example.edu/' });
+    expect(setSetting).toHaveBeenCalledWith('FRONTEND_URL', 'https://erfa.example.edu', expect.any(String));
+    for (const frontendUrl of ['http://erfa.example.edu', 'https://erfa.example.edu/#/login', 'https://erfa.example.edu/?token=private', 'javascript:alert(1)', '']) {
+      expect(() => importUsersFromList(admin, { frontendUrl, users: [{ fullName: 'New', email: 'new@x.edu' }] })).toThrow('public HTTPS');
+    }
+    expect(sheets.get('USERS')).toEqual([]);
+  });
   it('inserts missing and overwrites department/designation for existing', () => {
     sheets.set('USERS', [{ USER_ID: 'u1', FULL_NAME: 'Existing', EMAIL: 'existing@x.edu', DEPARTMENT_ID: 'old', POSITION: 'Old', ACTIVE: true }]);
     const result = importUsersFromList(admin, {

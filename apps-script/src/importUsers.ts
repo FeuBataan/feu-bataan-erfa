@@ -1,7 +1,7 @@
 import { audit } from './audit';
 import { normalizeEmail, toBoolean } from './core';
 import { requireCapability } from './auth';
-import { all, insert, newId, nowIso, updateBy } from './store';
+import { all, insert, newId, nowIso, setSetting, updateBy } from './store';
 import type { DepartmentRecord, SessionUser, SheetRecord, UserRecord } from './types';
 import { saveApprovalPolicy } from './approvalPolicy';
 import { inviteImportedUsers } from './invitations';
@@ -42,10 +42,12 @@ export interface ImportHeadInput {
  */
 export function importUsersFromList(actor: SessionUser, payload: Record<string, unknown>): Record<string, unknown> {
   requireCapability(actor, 'IS_ADMIN');
+  const frontendUrl = payload.frontendUrl === undefined ? '' : String(payload.frontendUrl).trim().replace(/\/$/, '');
+  if (payload.frontendUrl !== undefined && !/^https:\/\/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:\/[a-z0-9_/-]*)?$/i.test(frontendUrl)) throw new Error('The frontend URL must be a public HTTPS site URL without query parameters or fragments.');
   const departmentsIn = Array.isArray(payload.departments) ? payload.departments as ImportDepartmentInput[] : [];
   const usersIn = Array.isArray(payload.users) ? payload.users as ImportUserInput[] : [];
   const headsIn = Array.isArray(payload.heads) ? payload.heads as ImportHeadInput[] : [];
-  if (!departmentsIn.length && !usersIn.length && !payload.approvalPolicy && !Array.isArray(payload.inviteImportedEmails)) throw new Error('Import payload must contain departments or users.');
+  if (!departmentsIn.length && !usersIn.length && !payload.approvalPolicy && !Array.isArray(payload.inviteImportedEmails) && !frontendUrl) throw new Error('Import payload must contain departments or users.');
 
   const deptByCode = new Map<string, DepartmentRecord>();
   const deptByName = new Map<string, DepartmentRecord>();
@@ -167,6 +169,10 @@ export function importUsersFromList(actor: SessionUser, payload: Record<string, 
   } as unknown as Record<string, unknown>);
   const policy = payload.approvalPolicy ? saveApprovalPolicy(payload.approvalPolicy) : undefined;
   if (policy) audit('DEPARTMENT_APPROVAL_POLICY_IMPORTED', actor, '', '', '', `${policy.routes.length} department routes`, { departments: policy.routes.map(r => r.departmentId) });
+  if (frontendUrl) {
+    setSetting('FRONTEND_URL', frontendUrl, 'Public eRFA site used in invitation and workflow email links');
+    audit('FRONTEND_URL_CHANGED', actor, '', '', '', frontendUrl);
+  }
   const invitations = Array.isArray(payload.inviteImportedEmails) ? inviteImportedUsers(actor, payload.inviteImportedEmails) : undefined;
   return {
     createdDepartments, skippedDepartments, createdUsers, updatedUsers, skippedUsers, createdHeads, skippedHeads, policy, invitations,
