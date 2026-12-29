@@ -20,6 +20,8 @@ The **System Logs** tab shows recent audit events and notification delivery resu
 
 Queued approval requests are checked again when sent. `SKIPPED` means the recipient has already acted, the workflow has advanced, the assignment was handed over, or the request was resubmitted. These outdated messages are not sent or retried.
 
+To check real mailbox delivery, open **System Logs → Test email notifications** and choose **Send test email to my admin address**. This sends one labeled message through the configured email service to the authenticated administrator only. The result and notification log confirm acceptance by the mail service; check the recipient inbox to confirm delivery.
+
 ## Imported department approval policy
 
 The JSON setup import also accepts an `approvalPolicy` object containing `executiveEmail`, `allRfasViewerEmails`, and `routes`. Each route identifies an active `departmentName` (or `departmentId`) and supplies email arrays for `requestors`, `budgetReviewNoting`, `finalUpTo30000`, `recommendingOver30000`, and `finalOver30000`. Import users first so every referenced identity exists. The policy is validated before replacing the `DEPARTMENT_APPROVAL_POLICY_V1` setting. View the imported routes under **Administration → Approval Matrix**.

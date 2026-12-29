@@ -11,6 +11,7 @@ import { resetWorkflowCache } from './workflow';
 import { archiveYears, resetArchiveCache } from './archive';
 import { deleteRfa, resetAllRfasFromApp } from './resetRfas';
 import { maintenanceStatus } from './maintenance';
+import { sendAdminTestEmail } from './adminEmail';
 import { allRfasScope, createRfa, dashboardRfas, decideRfa, detailRfa, downloadAttachment, eligibleApprovers, fixedRoutePreview, listDepartments, listAllRfas, listActedByMe, listForApproval, listRfas, reassignApprovals, saveActualExpense, saveRfaInOneGo, submitRfa, transitionCloseout, updateRfa, uploadAttachment } from './workflow';
 
 export interface ApiRequest { action: string; idToken?: string; payload?: Record<string, unknown>; performance?: boolean }
@@ -83,6 +84,7 @@ function dispatchRequest(request: ApiRequest): unknown {
     case 'admin.budget.expenses': return departmentExpenseReport(user, payload);
     case 'admin.budget.detail': return departmentFinancialDetail(user, payload);
     case 'admin.maintenance.status': requireCapability(user, 'IS_ADMIN'); return maintenanceStatus();
+    case 'admin.email.test': return withLock(() => sendAdminTestEmail(user));
     case 'admin.database': requireCapability(user, 'IS_ADMIN'); return { spreadsheetId: getDatabase().getId(), spreadsheetUrl: getDatabase().getUrl() };
     default: throw Object.assign(new Error('Unknown API action.'), { code: 'NOT_FOUND' });
   }

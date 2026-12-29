@@ -6,6 +6,7 @@ import { Dialog, ErrorNotice, Spinner, SuccessNotice } from '../components';
 import { date, dateTime, money, stepLabel } from '../format';
 import type { AdminData, Department, Matrix, User } from '../types';
 import { buildImportPayload, departmentCounts, readM365Users, type M365Person } from '../m365Import';
+import { useAuth } from '../auth';
 
 type Tab = 'users'|'departments'|'matrix'|'logs';
 
@@ -86,7 +87,7 @@ export function AdminPage() {
         <MatrixTable matrix={data.matrix} users={data.users} departments={data.departments} edit={setEditing} onChanged={(message) => { setSuccess(message); load(); }} onError={setError} />
         <ApprovalSettingsPanel data={data} onSaved={() => { setSuccess('Approval settings saved.'); load(); }} onError={setError} />
       </>}
-      {tab === 'logs' && <><MaintenancePanel /><ClearAllRfasPanel /><Logs data={data} /></>}
+      {tab === 'logs' && <><EmailTestPanel /><MaintenancePanel /><ClearAllRfasPanel /><Logs data={data} /></>}
     </section>
 
     {editing && <Dialog
@@ -324,6 +325,27 @@ type MaintenanceStatus = {
 };
 
 /** Automatic backups and yearly archive: whether they are on, recent backups, and what runs next. */
+function EmailTestPanel() {
+  const { user } = useAuth();
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  async function send() {
+    setSending(true); setMessage(''); setError('');
+    try {
+      const result = await api<{ recipient: string; subject: string; provider: string }>('admin.email.test');
+      setMessage(`Test email sent to ${result.recipient} through ${result.provider === 'outlook' ? 'Outlook' : 'Google Mail'}. Subject: ${result.subject}`);
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'The test email could not be sent.'); }
+    finally { setSending(false); }
+  }
+  return <section className="form-card">
+    <h3>Test email notifications</h3>
+    <p>Send one clearly labeled test email to your signed-in administrator address: <b>{user?.EMAIL}</b>.</p>
+    <ErrorNotice message={error} /><SuccessNotice message={message} />
+    <button className="button secondary" disabled={sending} onClick={() => void send()}>{sending ? 'Sending test email…' : 'Send test email to my admin address'}</button>
+  </section>;
+}
+
 function MaintenancePanel() {
   const [status, setStatus] = useState<MaintenanceStatus | null>(null);
   const [error, setError] = useState('');
