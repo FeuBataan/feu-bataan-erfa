@@ -18,6 +18,8 @@ Deactivate obsolete users, departments, or matrix routes instead of deleting spr
 
 The **System Logs** tab shows recent audit events and notification delivery results. `FAILED` contains the delivery error (Outlook, then Google if both failed); `PENDING` indicates email was disabled in settings. Correct the cause before manually retriggering a workflow event—do not edit a notification record to claim delivery.
 
+Queued approval requests are checked again when sent. `SKIPPED` means the recipient has already acted, the workflow has advanced, the assignment was handed over, or the request was resubmitted. These outdated messages are not sent or retried.
+
 ## Imported department approval policy
 
 The JSON setup import also accepts an `approvalPolicy` object containing `executiveEmail`, `allRfasViewerEmails`, and `routes`. Each route identifies an active `departmentName` (or `departmentId`) and supplies email arrays for `requestors`, `budgetReviewNoting`, `finalUpTo30000`, `recommendingOver30000`, and `finalOver30000`. Import users first so every referenced identity exists. The policy is validated before replacing the `DEPARTMENT_APPROVAL_POLICY_V1` setting. View the imported routes under **Administration → Approval Matrix**.

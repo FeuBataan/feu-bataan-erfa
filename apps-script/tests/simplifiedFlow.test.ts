@@ -157,7 +157,7 @@ describe('Imported department approval policy', () => {
     saveApprovalPolicy({ executiveEmail: president().EMAIL, allRfasViewerEmails: [reviewer().EMAIL, procurement().EMAIL], routes: ['it', 'hr'].map(departmentId => ({ departmentId, requestors: [requesterFor('it').EMAIL], budgetReviewNoting: [reviewer().EMAIL, finance().EMAIL], finalUpTo30000: [userById('itHead').EMAIL], recommendingOver30000: [userById('itHead').EMAIL], finalOver30000: [president().EMAIL] })) });
   }
 
-  it.each(['30000', '30000.01', '100000', '100000.01'])('enforces finance-first routing and amount boundaries for PHP %s', amount => {
+  it.each(['29999.99', '30000', '30000.01', '99999.99', '100000', '100000.01'])('enforces finance-first routing and amount boundaries for PHP %s', amount => {
     install();
     const req = requesterFor('it');
     const rfa = createRfa(req, input({ requestedAmount: amount }));

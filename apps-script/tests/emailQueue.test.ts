@@ -3,7 +3,11 @@ import type { RfaRecord, SessionUser } from '../src/types';
 
 const settings = new Map<string, string>();
 const logged: Array<Record<string, unknown>> = [];
+let currentRfa: Record<string, unknown>;
+let assignments: Array<Record<string, unknown>> = [];
 vi.mock('../src/store', () => ({
+  findBy: () => currentRfa,
+  all: () => assignments,
   getSetting: (k: string) => settings.get(k) ?? '',
   settingBoolean: (k: string) => (settings.get(k) ?? '').toUpperCase() === 'TRUE',
   insert: (_name: string, row: Record<string, unknown>) => { logged.push(row); },
@@ -33,13 +37,15 @@ vi.stubGlobal('ScriptApp', {
 });
 
 const { notify, queuedEmailCount, sendQueuedEmails, withDeferredEmails } = await import('../src/notifications');
-const rfa = { RFA_ID: 'r1', RFA_NUMBER: 'RFA-2026-0001', REQUEST_TITLE: 'Chairs', CURRENT_STEP: 'APPROVED_BY' } as RfaRecord;
+const rfa = { RFA_ID: 'r1', RFA_NUMBER: 'RFA-2026-0001', REQUEST_TITLE: 'Chairs', CURRENT_STEP: 'APPROVED_BY', STATUS: 'PENDING_AUTHORITY_APPROVAL', SUBMITTED_AT: '2026-11-13T00:00:00.000Z' } as RfaRecord;
 const actor = { FULL_NAME: 'Head', EMAIL: 'head@example.edu' } as SessionUser;
 const person = (email: string) => ({ FULL_NAME: email, EMAIL: email });
 
 beforeEach(() => {
   settings.clear(); settings.set('EMAIL_ENABLED', 'TRUE'); settings.set('FRONTEND_URL', 'https://erfa.example.edu');
   props.clear(); sent.length = 0; logged.length = 0; triggers = []; createTriggerFails = false;
+  currentRfa = { ...rfa };
+  assignments = ['a@example.edu', 'b@example.edu'].map(email => ({ RFA_ID: 'r1', STEP: 'APPROVED_BY', APPROVER_EMAIL: email, ACTION: '' }));
 });
 
 describe('email queue', () => {
@@ -83,5 +89,38 @@ describe('email queue', () => {
     expect(sendQueuedEmails()).toEqual({ sent: 0, failed: 1 });
     expect(logged[0]).toMatchObject({ STATUS: 'FAILED', ERROR_MESSAGE: 'quota' });
     vi.stubGlobal('MailApp', { sendEmail: (m: { to: string }) => { sent.push(m.to); } });
+  });
+
+  it('skips delayed action emails after the workflow advances to a different stage', () => {
+    withDeferredEmails(() => notify('APPROVAL_REQUIRED', person('a@example.edu'), rfa, actor));
+    currentRfa.CURRENT_STEP = 'REVIEWED_AND_NOTED';
+    expect(sendQueuedEmails()).toEqual({ sent: 0, failed: 0 });
+    expect(sent).toEqual([]);
+    expect(logged[0]).toMatchObject({ STATUS: 'SKIPPED' });
+  });
+
+  it('only sends to still-pending people when one reviewer has already approved the same stage', () => {
+    withDeferredEmails(() => { notify('APPROVAL_REQUIRED', person('a@example.edu'), rfa, actor); notify('APPROVAL_REQUIRED', person('b@example.edu'), rfa, actor); });
+    assignments.push({ RFA_ID: 'r1', STEP: 'APPROVED_BY', APPROVER_EMAIL: 'a@example.edu', ACTION: 'APPROVED', TIMESTAMP: '2026-11-14T00:00:00.000Z' });
+    expect(sendQueuedEmails()).toEqual({ sent: 1, failed: 0 });
+    expect(sent).toEqual(['b@example.edu']);
+    expect(logged.map(row => row.STATUS)).toEqual(['SKIPPED', 'SENT']);
+  });
+
+  it('skips messages from an earlier submission even when the same stage is active again', () => {
+    withDeferredEmails(() => notify('APPROVAL_REQUIRED', person('a@example.edu'), rfa, actor));
+    currentRfa.SUBMITTED_AT = '2026-11-14T00:00:00.000Z';
+    expect(sendQueuedEmails()).toEqual({ sent: 0, failed: 0 });
+    expect(sent).toEqual([]);
+  });
+
+  it('skips an old assignee after handover and after the RFA is approved', () => {
+    withDeferredEmails(() => notify('APPROVAL_REQUIRED', person('a@example.edu'), rfa, actor));
+    assignments = [];
+    expect(sendQueuedEmails()).toEqual({ sent: 0, failed: 0 });
+    withDeferredEmails(() => notify('APPROVAL_REQUIRED', person('b@example.edu'), rfa, actor));
+    currentRfa.STATUS = 'APPROVED';
+    expect(sendQueuedEmails()).toEqual({ sent: 0, failed: 0 });
+    expect(sent).toEqual([]);
   });
 });

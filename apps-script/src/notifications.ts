@@ -1,7 +1,8 @@
 import { audit } from './audit';
 import { sendEmail } from './mailer';
-import { getSetting, insert, newId, nowIso, settingBoolean, withBatchedLogs } from './store';
-import type { RfaRecord, SessionUser, UserRecord } from './types';
+import { all, findBy, getSetting, insert, newId, nowIso, settingBoolean, withBatchedLogs } from './store';
+import { normalizeEmail } from './core';
+import type { RfaRecord, SessionUser, SheetRecord, UserRecord } from './types';
 
 export const STEP_LABELS: Record<string, string> = {
   PREPARED_BY: 'Prepared By', RECOMMENDING_APPROVAL: 'Recommending Approval', REVIEWED_AND_NOTED: 'Reviewed and Noted By',
@@ -94,6 +95,7 @@ export function buildEmail(type: string, recipientName: string, rfa: RfaRecord, 
 interface OutgoingEmail {
   rfaId: string; type: string; toName: string; toEmail: string; subject: string; body: string;
   actorName: string; actorEmail: string;
+  step?: string; submittedAt?: string;
 }
 
 /**
@@ -112,7 +114,7 @@ export function notify(
   const frontendUrl = getSetting('FRONTEND_URL').replace(/\/$/, '');
   const link = frontendUrl ? `${frontendUrl}${frontendUrl.includes('#') ? '' : '/#'}/rfa/${encodeURIComponent(rfa.RFA_ID)}` : '';
   const { subject, body } = buildEmail(type, recipient.FULL_NAME, rfa, remarks, link);
-  const email: OutgoingEmail = { rfaId: rfa.RFA_ID, type, toName: recipient.FULL_NAME, toEmail: recipient.EMAIL, subject, body, actorName: actor?.FULL_NAME ?? '', actorEmail: actor?.EMAIL ?? '' };
+  const email: OutgoingEmail = { rfaId: rfa.RFA_ID, type, toName: recipient.FULL_NAME, toEmail: recipient.EMAIL, subject, body, actorName: actor?.FULL_NAME ?? '', actorEmail: actor?.EMAIL ?? '', step: rfa.CURRENT_STEP, submittedAt: rfa.SUBMITTED_AT };
   if (deferring) outbox.push(email);
   else sendNow([email]);
 }
@@ -192,11 +194,26 @@ export function queuedEmailCount(): number {
   catch { return 0; }
 }
 
-interface Delivery { email: OutgoingEmail; sentAt: string; error: string; disabled: boolean }
+interface Delivery { email: OutgoingEmail; sentAt: string; error: string; disabled: boolean; skipped?: string }
+
+/** Queue delays must not turn a completed, handed-over, or previous-submission assignment into a new action request. */
+function stillAwaitingRecipient(email: OutgoingEmail): boolean {
+  const rfa = findBy<RfaRecord>('RFA', 'RFA_ID', email.rfaId);
+  if (!rfa || !String(rfa.STATUS).startsWith('PENDING_')) return false;
+  if (email.step && email.step !== rfa.CURRENT_STEP) return false;
+  if (email.submittedAt && email.submittedAt !== rfa.SUBMITTED_AT) return false;
+  const recipient = normalizeEmail(email.toEmail);
+  if (rfa.CURRENT_APPROVER_EMAIL) return normalizeEmail(rfa.CURRENT_APPROVER_EMAIL) === recipient;
+  const rows = all<SheetRecord>('RFA_APPROVALS').filter(row => row.RFA_ID === rfa.RFA_ID && row.STEP === rfa.CURRENT_STEP && normalizeEmail(row.APPROVER_EMAIL) === recipient);
+  const submitted = Date.parse(String(rfa.SUBMITTED_AT || ''));
+  const alreadyApproved = rows.some(row => row.ACTION === 'APPROVED' && (!Number.isFinite(submitted) || Date.parse(String(row.TIMESTAMP || '')) >= submitted));
+  return !alreadyApproved && rows.some(row => row.ACTION === '');
+}
 
 function deliver(email: OutgoingEmail): Delivery {
   try {
     if (!settingBoolean('EMAIL_ENABLED')) return { email, sentAt: '', error: 'Email delivery is disabled by system configuration.', disabled: true };
+    if (['APPROVAL_REQUIRED', 'APPROVAL_REMINDER'].includes(email.type) && !stillAwaitingRecipient(email)) return { email, sentAt: '', error: '', disabled: false, skipped: 'This recipient is no longer awaiting action for this approval stage and submission.' };
     sendEmail({ to: email.toEmail, subject: email.subject, body: email.body });
     return { email, sentAt: nowIso(), error: '', disabled: false };
   } catch (error) {
@@ -204,19 +221,20 @@ function deliver(email: OutgoingEmail): Delivery {
   }
 }
 
-function logDelivery({ email, sentAt, error, disabled }: Delivery): void {
+function logDelivery({ email, sentAt, error, disabled, skipped }: Delivery): void {
   const actor = email.actorEmail || email.actorName ? { FULL_NAME: email.actorName, EMAIL: email.actorEmail } as SessionUser : null;
   insert('NOTIFICATIONS', {
     NOTIFICATION_ID: newId('ntf'), RFA_ID: email.rfaId, RECIPIENT: email.toName,
     RECIPIENT_EMAIL: email.toEmail, NOTIFICATION_TYPE: email.type, SUBJECT: email.subject,
-    SENT_AT: sentAt, STATUS: sentAt ? 'SENT' : (disabled ? 'PENDING' : 'FAILED'), ERROR_MESSAGE: error, RETRY_COUNT: 0
+    SENT_AT: sentAt, STATUS: sentAt ? 'SENT' : (skipped ? 'SKIPPED' : disabled ? 'PENDING' : 'FAILED'), ERROR_MESSAGE: skipped || error, RETRY_COUNT: 0
   });
   if (sentAt) audit('EMAIL_SENT', actor, email.rfaId, '', '', email.type, { recipient: email.toEmail });
+  else if (skipped) audit('EMAIL_SKIPPED', actor, email.rfaId, '', '', skipped, { recipient: email.toEmail, type: email.type });
   else audit('EMAIL_FAILED', actor, email.rfaId, '', '', error, { recipient: email.toEmail, type: email.type });
 }
 
 function countResults(results: Delivery[]): { sent: number; failed: number } {
-  return { sent: results.filter((r) => r.sentAt).length, failed: results.filter((r) => !r.sentAt).length };
+  return { sent: results.filter((r) => r.sentAt).length, failed: results.filter((r) => !r.sentAt && !r.skipped).length };
 }
 
 function sendNow(emails: OutgoingEmail[]): void {
